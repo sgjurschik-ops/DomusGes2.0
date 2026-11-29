@@ -344,7 +344,7 @@ export function PatientDetailView() {
             </p>
             <p className="flex flex-wrap gap-x-1.5 text-[13px] text-muted-foreground">
               <span className="whitespace-nowrap">
-                {patient.therapistNames.length > 0 ? patient.therapistNames.join(", ") : "Sin terapeuta asignado/a"}
+                Equipo: {patient.therapistNames.length > 0 ? <span className="text-foreground">{patient.therapistNames.join(", ")}</span> : "sin asignar"}
               </span>
               {isDayCenter && (
                 <>

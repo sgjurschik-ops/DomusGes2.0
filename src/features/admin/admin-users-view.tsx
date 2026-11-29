@@ -607,7 +607,7 @@ function CreateUserDialog({ onClose }: { onClose: () => void }) {
                 <div className="grid gap-2">
                   {([
                     { value: "admin", label: "Administrador", icon: "🛡️", desc: "Gestiona usuarios, datos de contacto y facturación. Sin acceso a datos clínicos." },
-                    { value: "therapist", label: "Terapeuta", icon: "🩺", desc: "Acceso clínico completo a sus usuarios/as. Puede ver (no editar) los de otros terapeutas." },
+                    { value: "therapist", label: "Profesional", icon: "🩺", desc: "Acceso clínico completo a sus usuarios/as. Puede ver (no editar) los de otros profesionales." },
                     { value: "guest", label: "Invitado", icon: "👤", desc: "Solo ve y edita sus propios usuarios/as. Ideal para probar la aplicación." },
                   ] as const).map((opt) => (
                     <label
@@ -792,7 +792,7 @@ function EditUserDialog({
                 <div className="grid gap-2">
                   {([
                     { value: "admin", label: "Administrador", icon: "🛡️", desc: "Gestiona usuarios, datos de contacto y facturación. Sin acceso a datos clínicos." },
-                    { value: "therapist", label: "Terapeuta", icon: "🩺", desc: "Acceso clínico completo a sus usuarios/as. Puede ver (no editar) los de otros terapeutas." },
+                    { value: "therapist", label: "Profesional", icon: "🩺", desc: "Acceso clínico completo a sus usuarios/as. Puede ver (no editar) los de otros profesionales." },
                     { value: "guest", label: "Invitado", icon: "👤", desc: "Solo ve y edita sus propios usuarios/as. Ideal para probar la aplicación." },
                   ] as const).map((opt) => (
                     <label

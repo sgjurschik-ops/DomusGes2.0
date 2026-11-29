@@ -47,12 +47,10 @@ import { useNav } from "@/store/nav";
 import { toast } from "@/hooks/use-toast";
 import { Avatar, ResourceBadge } from "@/components/domain";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Select,
   SelectContent,
@@ -93,11 +91,11 @@ import {
   type SlotReservationUpdateInput,
   APPOINTMENT_TYPES,
   APPOINTMENT_STATUSES,
-  RESOURCES,
   getResourceConfig,
 } from "@/lib/schemas";
 import type { AppointmentDTO, AppointmentStatus, SlotReservationDTO, ReservationCategoryDTO } from "@/types/domain";
 import { confirmLeave, useUnsavedChanges } from "@/store/unsaved";
+import { useCenter } from "@/store/center";
 
 type ViewMode = "month" | "week" | "day";
 const WEEKDAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
@@ -297,10 +295,10 @@ const APPOINTMENT_STATUS_LABELS: Record<AppointmentStatus, string> = {
 
 // Botones de asistencia del detalle de la cita (un clic, sin desplegable).
 const STATUS_BUTTONS: { status: AppointmentStatus; label: string; icon: typeof Check; activeClass: string }[] = [
-  { status: "completada", label: "Asistió", icon: Check, activeClass: "bg-green-600 border-green-600 text-white" },
-  { status: "no_show", label: "No asistió", icon: UserX, activeClass: "bg-red-600 border-red-600 text-white" },
-  { status: "cancelada", label: "Cancelada", icon: Ban, activeClass: "bg-zinc-600 border-zinc-600 text-white" },
-  { status: "programada", label: "Pendiente", icon: Clock, activeClass: "bg-sky-600 border-sky-600 text-white" },
+  { status: "programada", label: "Pendiente", icon: Clock, activeClass: "bg-muted border-foreground/20 text-foreground font-semibold" },
+  { status: "completada", label: "Asistió", icon: Check, activeClass: "bg-green-50 border-green-600/40 text-green-800 font-semibold" },
+  { status: "no_show", label: "No asistió", icon: UserX, activeClass: "bg-[#fdecea] border-[#b42318]/40 text-[#b42318] font-semibold" },
+  { status: "cancelada", label: "Cancelada", icon: Ban, activeClass: "bg-muted border-foreground/20 text-foreground font-semibold" },
 ];
 
 // Dropdown for picking a time in 15-minute steps. If the current value
@@ -531,18 +529,19 @@ export function CalendarView() {
   };
 
   return (
-    <div className="space-y-2">
-      {/* Toolbar — single compact row */}
-      <div className="flex items-center gap-2 flex-wrap">
-        {/* Title */}
-        <h2 className="text-sm font-semibold capitalize shrink-0">{title}</h2>
+    <div className="space-y-4">
+      {/* Barra superior — mismo lenguaje que el resto de la app: botones
+          de altura 8, selector segmentado (como en Incidencias) y acciones a
+          la derecha. La agenda ya va filtrada por el centro activo, así que
+          no hace falta la leyenda de centros. */}
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="mr-1 shrink-0 text-[15px] font-semibold capitalize">{title}</h2>
 
-        {/* Nav */}
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex shrink-0 items-center gap-1">
           <Popover open={miniCalOpen} onOpenChange={setMiniCalOpen}>
             <PopoverTrigger asChild>
-              <Button variant="outline" size="icon" className="h-7 w-7" aria-label="Abrir calendario">
-                <CalendarIcon className="w-3.5 h-3.5" />
+              <Button variant="outline" size="icon" className="h-8 w-8" aria-label="Abrir calendario">
+                <CalendarIcon className="h-4 w-4" />
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0" align="start">
@@ -554,58 +553,48 @@ export function CalendarView() {
               />
             </PopoverContent>
           </Popover>
-          <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => navigate("prev")} aria-label="Anterior">
-            <ChevronLeft className="w-3.5 h-3.5" />
+          <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => navigate("prev")} aria-label="Anterior">
+            <ChevronLeft className="h-4 w-4" />
           </Button>
-          <Button variant="outline" size="sm" className="h-7 text-xs px-2" onClick={() => navigate("today")}>Hoy</Button>
-          <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => navigate("next")} aria-label="Siguiente">
-            <ChevronRight className="w-3.5 h-3.5" />
+          <Button variant="outline" size="sm" onClick={() => navigate("today")}>Hoy</Button>
+          <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => navigate("next")} aria-label="Siguiente">
+            <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
 
-        {/* View tabs */}
-        <Tabs value={view} onValueChange={(v) => setView(v as ViewMode)}>
-          <TabsList className="h-7">
-            <TabsTrigger value="month" className="text-xs px-2 h-6">Mes</TabsTrigger>
-            <TabsTrigger value="week" className="text-xs px-2 h-6">Semana</TabsTrigger>
-            <TabsTrigger value="day" className="text-xs px-2 h-6">Día</TabsTrigger>
-          </TabsList>
-        </Tabs>
-
-        {/* Resource legend */}
-        <div className="flex items-center gap-3 text-xs text-muted-foreground shrink-0">
-          {RESOURCES.map((r) => (
-            <span key={r.key} className="inline-flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: r.color }} />
-              {r.label}
-            </span>
+        <div className="inline-flex rounded-lg border p-0.5 text-[13px]" role="group" aria-label="Vista de la agenda">
+          {([["month", "Mes"], ["week", "Semana"], ["day", "Día"]] as [ViewMode, string][]).map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setView(k)}
+              aria-pressed={view === k}
+              className={`rounded-md px-3 py-1 transition-colors ${view === k ? "bg-muted font-semibold" : "text-muted-foreground hover:text-foreground"}`}
+            >
+              {label}
+            </button>
           ))}
         </div>
 
-        {/* Admin therapist filter */}
-        {isAdmin && (
-          <div className="ml-auto">
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          {isAdmin && (
             <Select value={filterTherapistId} onValueChange={setFilterTherapistId}>
-              <SelectTrigger aria-label="Filtrar por terapeuta" className="w-[180px] h-7 text-xs text-muted-foreground">
-                <SelectValue placeholder="Todos los terapeutas" />
+              <SelectTrigger aria-label="Filtrar por profesional" className="h-8 w-[190px] text-[13px]">
+                <SelectValue placeholder="Todo el equipo" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Todos los terapeutas</SelectItem>
+                <SelectItem value="all">Todo el equipo</SelectItem>
                 {(professionals ?? []).filter((p) => p.isActive).map((p) => (
                   <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
-          </div>
-        )}
-
-        {/* Buttons */}
-        <div className={`flex items-center gap-1.5 shrink-0 ${isAdmin ? "" : "ml-auto"}`}>
-          <Button size="sm" className="h-7 text-xs px-2.5" onClick={() => openCreateAppt()}>
-            <Plus className="w-3.5 h-3.5 mr-1" />Nueva cita
+          )}
+          <Button size="sm" variant="outline" onClick={() => openCreateReservation()}>
+            <Lock className="h-4 w-4" />Reserva
           </Button>
-          <Button size="sm" variant="outline" className="h-7 text-xs px-2.5" onClick={() => openCreateReservation()}>
-            <Lock className="w-3.5 h-3.5 mr-1" />Reserva
+          <Button size="sm" onClick={() => openCreateAppt()}>
+            <Plus className="h-4 w-4" />Nueva cita
           </Button>
         </div>
       </div>
@@ -748,6 +737,13 @@ function EmptySlotTrigger({
   );
 }
 
+// Punto pequeño con el color de la categoría de una reserva (Descanso,
+// Gestión…). El color queda como detalle, no como fondo del bloque.
+function CategoryDot({ color }: { color: string | null }) {
+  if (!color) return null;
+  return <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: color }} aria-hidden />;
+}
+
 // ─── Month view ──────────────────────────────────────────────────────────────
 
 function MonthView({
@@ -772,16 +768,16 @@ function MonthView({
   const [dragOverDay, setDragOverDay] = useState<string | null>(null);
 
   return (
-    <Card className="p-2 sm:p-4">
+    <div>
       <div
-        className="grid grid-cols-5 gap-1"
+        className="grid grid-cols-5 border-b border-r"
         role="grid"
         aria-label="Vista mensual"
       >
         {WEEKDAYS.slice(0, WORK_DAYS).map((d) => (
           <div
             key={d}
-            className="text-xs font-medium text-muted-foreground text-center py-2"
+            className="border-l py-2 text-center text-[11px] font-medium uppercase tracking-wide text-muted-foreground"
             role="columnheader"
           >
             {d}
@@ -821,17 +817,19 @@ function MonthView({
                 if (payload.kind === "appt") onDropAppt(payload.id, newStart);
                 else onDropReservation(payload.id, newStart);
               }}
-              className={`min-h-[92px] sm:min-h-[110px] rounded-md border p-1.5 flex flex-col gap-1 group ${
-                inMonth ? "bg-card" : "bg-muted/30"
-              } ${isDragOver ? "ring-2 ring-primary bg-accent/40" : isToday ? "bg-accent/40 border-border" : "border-border"}`}
+              className={`group flex min-h-[92px] flex-col gap-1 border-l border-t p-1.5 sm:min-h-[110px] ${
+                inMonth ? "" : "bg-muted/25"
+              } ${isDragOver ? "bg-primary/5 ring-2 ring-inset ring-primary" : ""}`}
             >
               <div className="flex items-center justify-between">
                 <button
                   onClick={() => onCreateAppt(day)}
-                  className="self-start text-xs font-medium rounded-full w-6 h-6 flex items-center justify-center transition-colors hover:bg-muted"
+                  className={`flex h-6 w-6 items-center justify-center self-start rounded-full text-xs font-medium transition-colors ${
+                    isToday ? "bg-primary text-primary-foreground" : inMonth ? "hover:bg-muted" : "text-muted-foreground hover:bg-muted"
+                  }`}
                   aria-label={`Añadir cita el ${format(day, "d 'de' MMMM", { locale: es })}`}
                 >
-                  <span className={isToday ? "font-semibold" : ""}>{format(day, "d")}</span>
+                  {format(day, "d")}
                 </button>
                 <EmptySlotTrigger
                   label={format(day, "d MMM", { locale: es })}
@@ -858,23 +856,15 @@ function MonthView({
                             );
                           }}
                           onClick={() => onSelectReservation(r)}
-                          className={`flex items-center gap-1.5 text-left text-[12px] leading-tight px-1.5 py-0.5 rounded border truncate transition-colors hover:opacity-80 ${
-                            overlapsAppt
-                              ? "bg-amber-50 border-amber-300"
-                              : r.categoryColor
-                                ? "border-transparent"
-                                : "bg-muted/60 border-border"
+                          className={`flex items-center gap-1.5 truncate rounded px-1.5 py-0.5 text-left text-[12px] leading-tight transition-colors ${
+                            overlapsAppt ? "bg-amber-50 text-amber-900" : "bg-muted/60 text-muted-foreground hover:bg-muted"
                           }`}
-                          style={
-                            !overlapsAppt && r.categoryColor
-                              ? { backgroundColor: `${r.categoryColor}33`, borderColor: `${r.categoryColor}80` }
-                              : undefined
-                          }
                           title={`${r.title} · ${format(new Date(r.start), "HH:mm")}${r.categoryName ? ` · ${r.categoryName}` : ""}${overlapsAppt ? " · Se solapa con una cita" : ""}`}
                         >
-                          <Lock className="w-3 h-3 shrink-0 text-muted-foreground" />
+                          <Lock className="w-3 h-3 shrink-0" />
                           <span className="font-semibold shrink-0">{format(new Date(r.start), "HH:mm")}</span>
-                          <span className="truncate text-foreground/80">{r.title}</span>
+                          <CategoryDot color={r.categoryColor} />
+                          <span className="truncate">{r.title}</span>
                           {overlapsAppt && <AlertTriangle className="w-3 h-3 shrink-0 text-amber-600 ml-auto" />}
                         </button>
                       </ContextMenuTrigger>
@@ -901,19 +891,16 @@ function MonthView({
                           );
                         }}
                         onClick={() => onSelectAppt(a)}
-                        className={`relative flex items-center gap-1.5 text-left text-[12px] leading-tight px-1.5 py-0.5 rounded border truncate transition-colors hover:bg-muted/60 cursor-grab active:cursor-grabbing ${
+                        className={`relative flex cursor-grab items-center gap-1.5 truncate rounded px-1.5 py-0.5 text-left text-[12px] leading-tight transition-colors hover:bg-muted/60 active:cursor-grabbing ${
                           a.status === "cancelada"
-                            ? "bg-muted/40 border-border opacity-60"
+                            ? "opacity-55"
                             : a.status === "no_show"
-                              ? "bg-red-50 border-red-200"
-                              : "bg-card border-border"
+                              ? "bg-[#fdecea] text-[#b42318]"
+                              : ""
                         }`}
                         title={`${a.patientName} · ${format(new Date(a.start), "HH:mm")} · ${APPOINTMENT_STATUS_LABELS[a.status]}`}
                       >
-                        <span
-                          className="w-1.5 h-1.5 rounded-full shrink-0"
-                          style={{ backgroundColor: a.patientColor }}
-                        />
+                        <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${a.status === "no_show" ? "bg-[#b42318]" : "bg-primary"}`} />
                         <span className={`font-semibold shrink-0 ${a.status === "cancelada" ? "line-through" : ""}`}>
                           {format(new Date(a.start), "HH:mm")}
                         </span>
@@ -921,9 +908,7 @@ function MonthView({
                           {a.patientName}
                         </span>
                         {a.status === "completada" && (
-                          <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-green-600 flex items-center justify-center shrink-0">
-                            <Check className="w-2 h-2 text-white" strokeWidth={3} />
-                          </span>
+                          <Check className="ml-auto h-3 w-3 shrink-0 text-green-700" strokeWidth={3} aria-label="Asistió" />
                         )}
                       </button>
                     </ContextMenuTrigger>
@@ -947,7 +932,7 @@ function MonthView({
           );
         })}
       </div>
-    </Card>
+    </div>
   );
 }
 
@@ -974,15 +959,14 @@ function WeekView({
   const hours = Array.from({ length: HOUR_END - HOUR_START + 1 }, (_, i) => HOUR_START + i);
 
   return (
-    <Card className="p-2 sm:p-4">
-      <div className="overflow-x-auto">
+    <div className="overflow-x-auto">
         <div
           className="min-w-[640px]"
           role="grid"
           aria-label="Vista semanal"
         >
           {/* Header row */}
-          <div className="grid grid-cols-[44px_repeat(5,1fr)] sticky top-0 bg-card z-10">
+          <div className="sticky top-0 z-10 grid grid-cols-[48px_repeat(5,1fr)] border-b bg-background">
             <div />
             {days.map((d) => {
               const isToday = isSameDay(d, today);
@@ -990,15 +974,14 @@ function WeekView({
                 <div
                   key={d.toISOString()}
                   role="columnheader"
-                  className={`text-center py-1 border-b border-border rounded-t-md ${
-                    isToday ? "text-primary bg-accent/40" : "text-foreground"
-                  }`}
+                  aria-current={isToday ? "date" : undefined}
+                  className="flex flex-col items-center gap-0.5 py-2"
                 >
-                  <div className="text-[11px] font-medium uppercase text-muted-foreground">
+                  <div className={`text-[11px] font-medium uppercase tracking-wide ${isToday ? "text-primary" : "text-muted-foreground"}`}>
                     {WEEKDAYS[(d.getDay() + 6) % 7]}
                   </div>
                   <div
-                    className={`text-xs font-semibold inline-flex items-center justify-center w-5 h-5 rounded-full ${
+                    className={`inline-flex h-7 w-7 items-center justify-center rounded-full text-[15px] font-semibold ${
                       isToday ? "bg-primary text-primary-foreground" : ""
                     }`}
                   >
@@ -1010,20 +993,20 @@ function WeekView({
           </div>
 
           {/* Time grid */}
-          <div className="grid grid-cols-[44px_repeat(5,1fr)] relative">
+          <div className="relative grid grid-cols-[48px_repeat(5,1fr)] border-b pt-2">
             {/* Hours column */}
             <div className="relative">
               {hours.map((h) => (
                 <div
                   key={h}
-                  className="text-[11px] text-muted-foreground text-right pr-1.5 border-t border-border"
+                  className="relative pr-2 text-right text-[11px] tabular-nums text-muted-foreground"
                   style={{ height: HOUR_PX }}
                 >
-                  {String(h).padStart(2, "0")}:00
+                  <span className="absolute right-2 top-0 -translate-y-1/2 bg-background leading-none">{String(h).padStart(2, "0")}:00</span>
                 </div>
               ))}
               {/* Hora de cierre de la agenda */}
-              <span className="absolute bottom-0 right-1.5 translate-y-1/2 text-[11px] leading-none text-muted-foreground bg-card px-0.5">
+              <span className="absolute bottom-0 right-2 translate-y-1/2 bg-background text-[11px] leading-none tabular-nums text-muted-foreground">
                 {String(HOUR_END + 1).padStart(2, "0")}:00
               </span>
             </div>
@@ -1050,8 +1033,7 @@ function WeekView({
             ))}
           </div>
         </div>
-      </div>
-    </Card>
+    </div>
   );
 }
 
@@ -1078,22 +1060,21 @@ function DayView({
   const hours = Array.from({ length: HOUR_END - HOUR_START + 1 }, (_, i) => HOUR_START + i);
 
   return (
-    <Card className="p-2 sm:p-4">
-      <div className="overflow-x-auto">
+    <div className="overflow-x-auto border-t">
         <div className="min-w-[360px]" role="grid" aria-label="Vista diaria">
-          <div className="grid grid-cols-[64px_1fr] relative">
+          <div className="relative grid grid-cols-[56px_1fr] border-b pt-2">
             <div className="relative">
               {hours.map((h) => (
                 <div
                   key={h}
-                  className="text-xs text-muted-foreground text-right pr-3 pt-1 border-t border-border"
+                  className="relative pr-3 text-right text-xs tabular-nums text-muted-foreground"
                   style={{ height: HOUR_PX }}
                 >
-                  {String(h).padStart(2, "0")}:00
+                  <span className="absolute right-3 top-0 -translate-y-1/2 bg-background leading-none">{String(h).padStart(2, "0")}:00</span>
                 </div>
               ))}
               {/* Hora de cierre de la agenda */}
-              <span className="absolute bottom-0 right-1.5 translate-y-1/2 text-[11px] leading-none text-muted-foreground bg-card px-0.5">
+              <span className="absolute bottom-0 right-3 translate-y-1/2 bg-background text-xs leading-none tabular-nums text-muted-foreground">
                 {String(HOUR_END + 1).padStart(2, "0")}:00
               </span>
             </div>
@@ -1114,8 +1095,7 @@ function DayView({
             />
           </div>
         </div>
-      </div>
-    </Card>
+    </div>
   );
 }
 
@@ -1291,7 +1271,7 @@ function DayColumn({
     <div
       ref={colRef}
       role="gridcell"
-      className="relative border-l border-border"
+      className="relative border-l"
       style={{ height: (HOUR_END - HOUR_START + 1) * HOUR_PX }}
       onDragOver={(e) => {
         e.preventDefault();
@@ -1330,12 +1310,13 @@ function DayColumn({
                   onCreateReservation={() =>
                     onCreateReservation(slotDate, `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`)
                   }
-                  className="h-full w-full hover:bg-accent/40 transition-colors"
+                  className="h-full w-full transition-colors hover:bg-primary/5"
                 />
               </div>
             );
           })}
-          <div className="absolute top-0 left-0 right-0 border-t border-border pointer-events-none" />
+          <div className="pointer-events-none absolute left-0 right-0 top-0 border-t" />
+          <div className="pointer-events-none absolute left-0 right-0 border-t border-dashed border-border/60" style={{ top: HOUR_PX / 2 }} />
         </div>
       ))}
 
@@ -1354,8 +1335,8 @@ function DayColumn({
           style={{ top: nowTop }}
           aria-hidden="true"
         >
-          <div className="relative h-0 border-t-[1.5px] border-orange-500">
-            <span className="absolute -left-[3px] -top-[4px] w-2 h-2 rounded-full bg-orange-500" />
+          <div className="relative h-0 border-t-[1.5px] border-primary">
+            <span className="absolute -left-[4px] -top-[4.5px] h-2 w-2 rounded-full bg-primary" />
           </div>
         </div>
       )}
@@ -1389,12 +1370,10 @@ function DayColumn({
                 onClick={() => handleBlockClick(() => onSelectReservation(r))}
                 role="button"
                 tabIndex={0}
-                className={`group absolute rounded-md px-1.5 py-1 text-left overflow-visible border z-[5] cursor-grab active:cursor-grabbing transition-transform hover:scale-[1.01] hover:z-20 focus:outline-none focus:ring-2 focus:ring-ring ${
+                className={`group absolute z-[5] cursor-grab overflow-visible rounded-md border px-1.5 py-1 text-left transition-colors hover:z-20 focus:outline-none focus:ring-2 focus:ring-ring active:cursor-grabbing ${
                   overlapsAppt
-                    ? "bg-amber-50 border-amber-300"
-                    : r.categoryColor
-                      ? "border-transparent"
-                      : "bg-muted/70 border-border"
+                    ? "border-amber-300 bg-amber-50 text-amber-900"
+                    : "border-dashed border-border bg-muted/50 text-muted-foreground hover:bg-muted"
                 }`}
                 style={{
                   top,
@@ -1402,9 +1381,6 @@ function DayColumn({
                   left: laneStyle.left,
                   width: laneStyle.width,
                   zIndex: 5 + lane,
-                  ...(!overlapsAppt && r.categoryColor
-                    ? { backgroundColor: `${r.categoryColor}33`, borderColor: `${r.categoryColor}80` }
-                    : {}),
                 }}
                 aria-label={`Reserva de espacio "${r.title}" ${format(effectiveStart, "HH:mm")}–${format(end, "HH:mm")}${r.categoryName ? `, ${r.categoryName}` : ""}${overlapsAppt ? ", se solapa con una cita" : ""}`}
               >
@@ -1415,13 +1391,18 @@ function DayColumn({
                 <div className="overflow-hidden h-full">
                   {/* Reservas cortas (≤30 min): hora y título en una sola
                       línea para que el título no quede cortado. */}
-                  <p className="text-[11px] font-semibold leading-tight truncate flex items-center gap-1">
-                    <Lock className="w-2.5 h-2.5 shrink-0" />
+                  <p className="flex items-center gap-1 truncate text-[11px] font-semibold leading-tight">
+                    <Lock className="h-2.5 w-2.5 shrink-0" />
                     {format(effectiveStart, "HH:mm")}–{format(end, "HH:mm")}
-                    {height < 40 && <span className="font-medium text-foreground/80 truncate">· {r.title}</span>}
-                    {overlapsAppt && <AlertTriangle className="w-2.5 h-2.5 text-amber-600 ml-auto shrink-0" />}
+                    {height < 40 && <span className="truncate font-medium">· {r.title}</span>}
+                    {overlapsAppt && <AlertTriangle className="ml-auto h-2.5 w-2.5 shrink-0 text-amber-600" />}
                   </p>
-                  {height >= 40 && <p className="text-[11px] font-medium leading-tight truncate text-foreground/80">{r.title}</p>}
+                  {height >= 40 && (
+                    <p className="flex items-center gap-1 truncate text-[11px] font-medium leading-tight">
+                      <CategoryDot color={r.categoryColor} />
+                      <span className="truncate">{r.title}</span>
+                    </p>
+                  )}
                 </div>
                 <ResizeHandle
                   position="bottom"
@@ -1467,14 +1448,12 @@ function DayColumn({
                 onClick={() => handleBlockClick(() => onSelectAppt(a))}
                 role="button"
                 tabIndex={0}
-                className={`group absolute rounded-md px-1.5 py-1 text-left overflow-visible border z-[6] cursor-grab active:cursor-grabbing transition-transform hover:scale-[1.01] hover:z-20 hover:bg-muted/50 focus:outline-none focus:ring-2 focus:ring-ring ${
+                className={`group absolute z-[6] cursor-grab overflow-visible rounded-md border border-l-[3px] px-1.5 py-1 text-left shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-colors hover:z-20 focus:outline-none focus:ring-2 focus:ring-ring active:cursor-grabbing ${
                   a.status === "cancelada"
-                    ? "bg-muted/40 border-border opacity-60"
+                    ? "border-border border-l-muted-foreground/40 bg-background opacity-55"
                     : a.status === "no_show"
-                      ? "bg-red-50 border-red-200"
-                      : a.status === "completada"
-                        ? "bg-green-50/70 border-green-200"
-                        : "bg-card border-border"
+                      ? "border-[#f3c5c0] border-l-[#b42318] bg-[#fdecea]"
+                      : "border-border border-l-primary bg-background hover:bg-muted/40"
                 }`}
                 style={{
                   top,
@@ -1482,7 +1461,6 @@ function DayColumn({
                   left: laneStyle.left,
                   width: laneStyle.width,
                   zIndex: 6 + lane,
-                  borderLeft: `3px solid ${a.patientColor}`,
                 }}
                 aria-label={`Cita de ${a.patientName} ${format(effectiveStart, "HH:mm")}–${format(end, "HH:mm")}, ${APPOINTMENT_STATUS_LABELS[a.status]}`}
               >
@@ -1491,16 +1469,14 @@ function DayColumn({
                   onStart={() => beginResize("appt", a.id, "top", startMins, a.durationMin)}
                 />
                 {compact && a.status === "completada" && (
-                  <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-green-600 flex items-center justify-center shrink-0 z-10">
-                    <Check className="w-2.5 h-2.5 text-white" strokeWidth={3} />
-                  </span>
+                  <Check className="absolute right-1 top-1 z-10 h-3 w-3 text-green-700" strokeWidth={3} aria-hidden />
                 )}
                 {compact ? (
                   <div className="overflow-hidden h-full">
-                    <p className={`text-[11px] text-muted-foreground leading-tight truncate ${a.status === "cancelada" ? "line-through" : ""}`}>
+                    <p className={`truncate text-[11px] leading-tight tabular-nums ${a.status === "no_show" ? "text-[#b42318]" : "text-muted-foreground"} ${a.status === "cancelada" ? "line-through" : ""}`}>
                       {format(effectiveStart, "HH:mm")}–{format(end, "HH:mm")}
                     </p>
-                    <p className={`text-xs font-semibold leading-tight truncate ${a.status === "cancelada" ? "line-through" : ""}`}>
+                    <p className={`truncate text-xs font-semibold leading-tight ${a.status === "cancelada" ? "line-through" : ""}`}>
                       {a.patientName}
                     </p>
                   </div>
@@ -1513,8 +1489,8 @@ function DayColumn({
                       <p className={`text-sm font-semibold leading-snug truncate flex items-center gap-2 ${a.status === "cancelada" ? "line-through" : ""}`}>
                         {a.patientName}
                         {a.status !== "programada" && (
-                          <span className={`no-underline text-[10px] font-medium px-1.5 py-px rounded-full ${
-                            a.status === "completada" ? "bg-green-100 text-green-800" : a.status === "no_show" ? "bg-red-100 text-red-800" : "bg-muted text-muted-foreground"
+                          <span className={`no-underline text-[11px] font-medium ${
+                            a.status === "completada" ? "text-green-700" : a.status === "no_show" ? "text-[#b42318]" : "text-muted-foreground"
                           }`}>
                             {a.status === "completada" ? "Asistió" : APPOINTMENT_STATUS_LABELS[a.status]}
                           </span>
@@ -1669,7 +1645,7 @@ function AppointmentDetailDialogInner({
             </span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-muted-foreground">Terapeuta:</span>
+            <span className="text-muted-foreground">Profesional:</span>
             <span className="font-medium">{appt.therapistName}</span>
           </div>
           {appt.patientAddress && (
@@ -1695,7 +1671,7 @@ function AppointmentDetailDialogInner({
               navigate("patient-detail");
             }}
           >
-            Ver paciente
+            Ver ficha
           </Button>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={() => setIsEditing(true)}>
@@ -1797,7 +1773,7 @@ function ReservationDetailDialogInner({
             </span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-muted-foreground">Terapeuta:</span>
+            <span className="text-muted-foreground">Profesional:</span>
             <span className="font-medium">{reservation.therapistName}</span>
           </div>
         </div>
@@ -1838,6 +1814,17 @@ function AppointmentFormDialog({
   const { data: me } = useMe();
   const isAdmin = me?.userRole === "admin";
   const { data: professionals } = useProfessionals();
+  const { activeResource } = useCenter();
+
+  // Profesional de la cita: por defecto la persona que ha iniciado sesión,
+  // sin tener que elegirla. Solo se muestra el desplegable si se pulsa
+  // "Cambiar" (o si es la cuenta de administración, que no tiene agenda propia).
+  const myTherapistId = isAdmin ? "" : (me?.id ?? "");
+  const [pickTherapist, setPickTherapist] = useState(false);
+
+  // Duración por defecto según el centro (Domicilio 60 min, Asociación EM 45 min).
+  const centerDefaultMin = getResourceConfig(activeResource ?? "")?.defaultDurationMin ?? 45;
+  const defaultEnd = (time: string) => addMinutesToTimeStr(time, centerDefaultMin);
 
   // ── Recurrence (create mode only) ──
   const [recur, setRecur] = useState(false);
@@ -1845,7 +1832,7 @@ function AppointmentFormDialog({
   const [recurUntil, setRecurUntil] = useState("");
 
   useEffect(() => {
-    if (!open) { setRecur(false); setRecurDays([]); setRecurUntil(""); }
+    if (!open) { setRecur(false); setRecurDays([]); setRecurUntil(""); setPickTherapist(false); }
   }, [open]);
 
   const schema = mode === "edit" ? appointmentUpdateSchema : appointmentCreateSchema;
@@ -1877,10 +1864,10 @@ function AppointmentFormDialog({
           }
         : {
             patientId: "",
-            therapistId: "",
+            therapistId: myTherapistId,
             date: preset?.date ?? format(new Date(), "yyyy-MM-dd"),
             time: preset?.time ?? "10:00",
-            endTime: preset?.time ? addMinutesToTimeStr(preset.time, 45) : "10:45",
+            endTime: defaultEnd(preset?.time ?? "10:00"),
             type: "Sesión",
             notes: "",
           },
@@ -1904,19 +1891,32 @@ function AppointmentFormDialog({
     } else if (mode === "create") {
       reset({
         patientId: "",
-        therapistId: "",
+        therapistId: myTherapistId,
         date: preset?.date ?? format(new Date(), "yyyy-MM-dd"),
         time: preset?.time ?? "10:00",
-        endTime: preset?.time ? addMinutesToTimeStr(preset.time, 45) : "10:45",
+        endTime: defaultEnd(preset?.time ?? "10:00"),
         type: "Sesión",
         notes: "",
       });
     }
-  }, [open, mode, appt?.id, preset?.date, preset?.time]);
+  }, [open, mode, appt?.id, preset?.date, preset?.time, myTherapistId, centerDefaultMin]);
 
   const watchedStartTime = watch("time");
   const watchedEndTime = watch("endTime");
   const computedDuration = computeDurationLabel(watchedStartTime, watchedEndTime);
+  const watchedTherapistId = watch("therapistId");
+  const therapistName =
+    (professionals ?? []).find((p) => p.id === watchedTherapistId)?.name ??
+    (watchedTherapistId && watchedTherapistId === me?.id ? me?.name : undefined);
+  const showTherapistSelect = isAdmin || pickTherapist || !watchedTherapistId;
+
+  // Duración actual en minutos (para conservarla al cambiar la hora de inicio).
+  function currentDurationMin(): number {
+    const [sh, sm] = (watchedStartTime ?? "").split(":").map(Number);
+    const [eh, em] = (watchedEndTime ?? "").split(":").map(Number);
+    const d = eh * 60 + em - (sh * 60 + sm);
+    return Number.isFinite(d) && d > 0 ? d : centerDefaultMin;
+  }
 
   async function onSubmit(values: AppointmentCreateInput | AppointmentUpdateInput) {
     try {
@@ -1972,49 +1972,56 @@ function AppointmentFormDialog({
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Paciente" error={errors.patientId?.message} required>
-              <Controller
-                control={control}
-                name="patientId"
-                render={({ field }) => {
-                  const selectedPatient = (patients ?? []).find((p) => p.id === field.value);
-                  return (
-                    <div className="space-y-1.5">
-                      <Select value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger aria-label="Paciente">
-                          <SelectValue placeholder="Selecciona paciente" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {(patients ?? []).map((p) => (
-                            <SelectItem key={p.id} value={p.id}>
-                              <span className="flex items-center gap-1.5">
-                                {p.fullName}
-                                {p.resource && (
-                                  <span className="text-xs text-muted-foreground">· {p.resource}</span>
-                                )}
-                              </span>
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      {selectedPatient && (
-                        <ResourceBadge resource={selectedPatient.resource} className="text-[11px] py-0" />
-                      )}
-                    </div>
-                  );
-                }}
-              />
-            </Field>
+          <Field label="Usuario/a" error={errors.patientId?.message} required>
+            <Controller
+              control={control}
+              name="patientId"
+              render={({ field }) => {
+                const selectedPatient = (patients ?? []).find((p) => p.id === field.value);
+                return (
+                  <div className="flex items-center gap-2">
+                    <Select
+                      value={field.value}
+                      onValueChange={(v) => {
+                        field.onChange(v);
+                        // Al elegir usuario/a en una cita nueva, ajustar la
+                        // hora de fin a la duración habitual de su centro.
+                        if (mode === "create") {
+                          const res = (patients ?? []).find((p) => p.id === v)?.resource;
+                          const min = getResourceConfig(res ?? "")?.defaultDurationMin;
+                          if (min && watchedStartTime) setValue("endTime", addMinutesToTimeStr(watchedStartTime, min));
+                        }
+                      }}
+                    >
+                      <SelectTrigger aria-label="Usuario/a" className="flex-1">
+                        <SelectValue placeholder="Selecciona usuario/a" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(patients ?? []).map((p) => (
+                          <SelectItem key={p.id} value={p.id}>
+                            {p.fullName}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {selectedPatient?.resource && (
+                      <ResourceBadge resource={selectedPatient.resource} className="shrink-0 py-0 text-[11px]" />
+                    )}
+                  </div>
+                );
+              }}
+            />
+          </Field>
 
-            <Field label="Terapeuta" error={errors.therapistId?.message} required>
+          {showTherapistSelect ? (
+            <Field label="Profesional" error={errors.therapistId?.message} required>
               <Controller
                 control={control}
                 name="therapistId"
                 render={({ field }) => (
                   <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger aria-label="Terapeuta">
-                      <SelectValue placeholder="Selecciona terapeuta" />
+                    <SelectTrigger aria-label="Profesional">
+                      <SelectValue placeholder="Selecciona profesional" />
                     </SelectTrigger>
                     <SelectContent>
                       {(professionals ?? []).filter((p) => p.isActive).map((p) => (
@@ -2027,7 +2034,15 @@ function AppointmentFormDialog({
                 )}
               />
             </Field>
-          </div>
+          ) : (
+            <p className="flex items-center gap-2 border-y py-2 text-[13px] text-muted-foreground">
+              Profesional:
+              <span className="font-medium text-foreground">{therapistName ?? "—"}</span>
+              <button type="button" onClick={() => setPickTherapist(true)} className="ml-auto text-primary hover:underline">
+                Cambiar
+              </button>
+            </p>
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <Field label="Fecha" error={errors.date?.message} required>
@@ -2064,8 +2079,10 @@ function AppointmentFormDialog({
                   <TimeSelect
                     value={field.value}
                     onChange={(v) => {
+                      // Mover la hora de inicio conserva la duración de la cita.
+                      const dur = currentDurationMin();
                       field.onChange(v);
-                      setValue("endTime", addMinutesToTimeStr(v, 60));
+                      setValue("endTime", addMinutesToTimeStr(v, dur));
                     }}
                     ariaLabel="Hora inicio"
                   />
@@ -2328,13 +2345,13 @@ function ReservationFormDialog({
           </Field>
 
           {isAdmin ? (
-            <Field label="Terapeuta" error={errors.therapistId?.message} required>
+            <Field label="Profesional" error={errors.therapistId?.message} required>
               <Controller
                 control={control}
                 name="therapistId"
                 render={({ field }) => (
                   <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger><SelectValue placeholder="Selecciona terapeuta" /></SelectTrigger>
+                    <SelectTrigger><SelectValue placeholder="Selecciona profesional" /></SelectTrigger>
                     <SelectContent>
                       {(professionals ?? []).filter((p) => p.isActive).map((p) => (
                         <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>

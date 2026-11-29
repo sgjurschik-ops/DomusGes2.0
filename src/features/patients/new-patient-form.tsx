@@ -344,7 +344,7 @@ export function NewPatientForm({ mode = "create" }: Props) {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Referente y terapeutas asignados</CardTitle>
+            <CardTitle className="text-base">Referente y equipo</CardTitle>
           </CardHeader>
           <CardContent className="grid sm:grid-cols-2 gap-4">
             <Field label="Nombre del familiar de referencia" error={errors.referentName?.message}>
@@ -364,7 +364,7 @@ export function NewPatientForm({ mode = "create" }: Props) {
               </Field>
             )}
             <div className="sm:col-span-2 space-y-2">
-              <Label>Terapeutas asignados</Label>
+              <Label>Equipo</Label>
               <div className="grid sm:grid-cols-2 gap-2">
                 {(professionals ?? []).filter((p) => p.isActive).map((p) => (
                   <Controller

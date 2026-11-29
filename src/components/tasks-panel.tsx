@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 // vistazo, tanto en los botones de selección como en las tareas ya creadas.
 const QUICK_TAGS = ["Urgente", "Hoy", "Recordar"];
 
-function tagStyle(tag: string): string {
+export function tagStyle(tag: string): string {
   switch (tag.toLowerCase()) {
     case "urgente":
       return "bg-rose-100 text-rose-800 border-rose-300";

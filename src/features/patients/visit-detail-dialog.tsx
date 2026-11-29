@@ -241,13 +241,13 @@ function VisitEditForm({
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 min-w-0">
       <div className="grid grid-cols-2 sm:grid-cols-[2fr_1fr_1.2fr_1fr] gap-3">
         <div className="space-y-1.5 col-span-2 sm:col-span-1 min-w-0">
-          <Label className="text-xs">Terapeuta <span className="text-destructive">*</span></Label>
+          <Label className="text-xs">Profesional <span className="text-destructive">*</span></Label>
           <Controller
             control={control}
             name="therapistId"
             render={({ field }) => (
               <Select value={field.value} onValueChange={field.onChange}>
-                <SelectTrigger><SelectValue placeholder="Selecciona un terapeuta" /></SelectTrigger>
+                <SelectTrigger><SelectValue placeholder="Selecciona profesional" /></SelectTrigger>
                 <SelectContent>
                   {(professionals ?? []).filter((p) => p.isActive).map((p) => (
                     <SelectItem key={p.id} value={p.id}>{p.name} · {p.role}</SelectItem>

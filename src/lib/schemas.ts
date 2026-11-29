@@ -268,7 +268,7 @@ export type VisitKind = (typeof VISIT_KINDS)[number];
 
 export const visitCreateSchema = z.object({
   patientId: z.string().min(1, "Paciente obligatorio"),
-  therapistId: z.string().min(1, "Terapeuta obligatorio"),
+  therapistId: z.string().min(1, "Profesional obligatorio"),
   date: z.string().min(1, "La fecha es obligatoria"),
   time: z.string().min(1, "La hora es obligatoria"),
   durationMin: z.coerce.number().int().min(15).max(240).default(60),
@@ -284,7 +284,7 @@ export const visitCreateSchema = z.object({
 export type VisitCreateInput = z.infer<typeof visitCreateSchema>;
 
 export const visitUpdateSchema = z.object({
-  therapistId: z.string().min(1, "Terapeuta obligatorio"),
+  therapistId: z.string().min(1, "Profesional obligatorio"),
   date: z.string().min(1, "La fecha es obligatoria"),
   time: z.string().min(1, "La hora es obligatoria"),
   durationMin: z.coerce.number().int().min(15).max(240).default(60),
@@ -303,7 +303,7 @@ export type VisitUpdateInput = z.infer<typeof visitUpdateSchema>;
 
 export const assessmentCreateSchema = z.object({
   patientId: z.string().min(1, "Paciente obligatorio"),
-  therapistId: z.string().min(1, "Terapeuta obligatorio"),
+  therapistId: z.string().min(1, "Profesional obligatorio"),
   scale: z.enum(ASSESSMENT_SCALES),
   score: z.string().min(1, "La puntuación es obligatoria"),
   // Only present for structured scales (Barthel, Lawton-Brody, VAVDI, COPM):
@@ -347,7 +347,7 @@ function diffMinutes(start: string, end: string): number {
 export const appointmentCreateSchema = z
   .object({
     patientId: z.string().min(1, "Paciente obligatorio"),
-    therapistId: z.string().min(1, "Terapeuta obligatorio"),
+    therapistId: z.string().min(1, "Profesional obligatorio"),
     date: z.string().min(1, "La fecha es obligatoria"),
     time: z.string().min(1, "La hora de inicio es obligatoria"),
     endTime: z.string().min(1, "La hora de fin es obligatoria"),
@@ -376,7 +376,7 @@ export type AppointmentStatusUpdateInput = z.infer<typeof appointmentStatusUpdat
 export const appointmentUpdateSchema = z
   .object({
     patientId: z.string().min(1, "Paciente obligatorio"),
-    therapistId: z.string().min(1, "Terapeuta obligatorio"),
+    therapistId: z.string().min(1, "Profesional obligatorio"),
     date: z.string().min(1, "La fecha es obligatoria"),
     time: z.string().min(1, "La hora de inicio es obligatoria"),
     endTime: z.string().min(1, "La hora de fin es obligatoria"),
@@ -392,7 +392,7 @@ export type AppointmentUpdateInput = z.infer<typeof appointmentUpdateSchema>;
 
 export const slotReservationCreateSchema = z
   .object({
-    therapistId: z.string().min(1, "Terapeuta obligatorio"),
+    therapistId: z.string().min(1, "Profesional obligatorio"),
     categoryId: z.string().optional(),
     title: z.string().min(1, "El título es obligatorio"),
     date: z.string().min(1, "La fecha es obligatoria"),
@@ -408,7 +408,7 @@ export type SlotReservationCreateInput = z.infer<typeof slotReservationCreateSch
 
 export const slotReservationUpdateSchema = z
   .object({
-    therapistId: z.string().min(1, "Terapeuta obligatorio"),
+    therapistId: z.string().min(1, "Profesional obligatorio"),
     categoryId: z.string().optional(),
     title: z.string().min(1, "El título es obligatorio"),
     date: z.string().min(1, "La fecha es obligatoria"),

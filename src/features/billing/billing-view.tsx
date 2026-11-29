@@ -100,7 +100,7 @@ export function BillingView() {
         <CardHeader className="pb-3">
           <CardTitle className="text-base flex items-center gap-2">
             <Users className="w-4 h-4 text-primary" />
-            Por terapeuta
+            Por profesional
           </CardTitle>
           <CardDescription className="text-xs">
             Desglose de sesiones e importe por profesional ({monthLabel} {year})
@@ -119,7 +119,7 @@ export function BillingView() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Terapeuta</TableHead>
+                  <TableHead>Profesional</TableHead>
                   <TableHead className="text-right">Sesiones</TableHead>
                   <TableHead className="text-right">Importe</TableHead>
                 </TableRow>
@@ -167,7 +167,7 @@ export function BillingView() {
                   <TableHead>Fecha</TableHead>
                   <TableHead>Usuario/a</TableHead>
                   <TableHead>Especialidad</TableHead>
-                  <TableHead>Terapeuta</TableHead>
+                  <TableHead>Profesional</TableHead>
                   <TableHead>Tipo</TableHead>
                   <TableHead className="text-right">Duración</TableHead>
                   <TableHead className="text-right">Importe</TableHead>

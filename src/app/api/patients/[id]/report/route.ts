@@ -132,7 +132,7 @@ async function buildWord(
       p.phone ? `Teléfono: ${p.phone}` : null,
       p.address ? `Dirección: ${p.address}` : null,
       `Inicio de seguimiento: ${fmtDate(p.startDate)}`,
-      p.therapistNames.length > 0 ? `Terapeutas: ${p.therapistNames.join(", ")}` : null,
+      p.therapistNames.length > 0 ? `Equipo: ${p.therapistNames.join(", ")}` : null,
     ].filter((l): l is string => !!l);
     blocks.push(
       ...lines.map(
@@ -213,7 +213,7 @@ async function buildWord(
           width: { size: CONTENT_WIDTH, type: WidthType.DXA },
           borders: tableBorders(),
           rows: [
-            headerRow(["Fecha", "Título", "Terapeuta", "Duración", "Notas"], [0.13, 0.2, 0.17, 0.1, 0.4], CONTENT_WIDTH),
+            headerRow(["Fecha", "Título", "Profesional", "Duración", "Notas"], [0.13, 0.2, 0.17, 0.1, 0.4], CONTENT_WIDTH),
             ...data.visits.map((v) =>
               dataRow(
                 [
@@ -255,7 +255,7 @@ async function buildWord(
           width: { size: CONTENT_WIDTH, type: WidthType.DXA },
           borders: tableBorders(),
           rows: [
-            headerRow(["Fecha", "Escala", "Puntuación", "Terapeuta"], [0.16, 0.28, 0.28, 0.28], CONTENT_WIDTH),
+            headerRow(["Fecha", "Escala", "Puntuación", "Profesional"], [0.16, 0.28, 0.28, 0.28], CONTENT_WIDTH),
             ...data.assessments.map((a) =>
               dataRow([fmtDate(a.date), a.scale, a.score, a.therapistName], [0.16, 0.28, 0.28, 0.28], CONTENT_WIDTH),
             ),
@@ -492,7 +492,7 @@ async function buildPdf(
     if (p.phone) paragraph(`Teléfono: ${p.phone}`);
     if (p.address) paragraph(`Dirección: ${p.address}`);
     paragraph(`Inicio de seguimiento: ${fmtDate(p.startDate)}`);
-    if (p.therapistNames.length > 0) paragraph(`Terapeutas: ${p.therapistNames.join(", ")}`);
+    if (p.therapistNames.length > 0) paragraph(`Equipo: ${p.therapistNames.join(", ")}`);
   }
 
   if (sections.includes("goals")) {

@@ -377,25 +377,25 @@ function ListadosView() {
   function exportUsers() {
     downloadCSV("usuarios.csv",
       filteredUsers.map((p) => [p.fullName, p.specialty, p.status, p.resource ?? "", p.diagnosis ?? "", fmtDate(p.startDate), String(p.totalVisits), p.lastVisitDate ? fmtDate(p.lastVisitDate) : "", p.therapistNames.join(", "), p.phone ?? ""]),
-      ["Nombre", "Especialidad", "Estado", "Centro", "Diagnóstico", "Inicio", "Seguimientos", "Última visita", "Terapeutas", "Teléfono"]
+      ["Nombre", "Especialidad", "Estado", "Centro", "Diagnóstico", "Inicio", "Seguimientos", "Última visita", "Equipo", "Teléfono"]
     );
   }
   function exportVisits() {
     downloadCSV("seguimientos.csv",
       filteredVisits.map((v) => [v.patientName, fmtDate(v.date), String(v.durationMin), v.therapistName, v.title ?? "", v.interventions.join("; ")]),
-      ["Usuario/a", "Fecha", "Duración (min)", "Terapeuta", "Título", "Intervenciones"]
+      ["Usuario/a", "Fecha", "Duración (min)", "Profesional", "Título", "Intervenciones"]
     );
   }
   function exportAssessments() {
     downloadCSV("valoraciones.csv",
       filteredAssessments.map((a) => [a.patientName, a.scale, a.score, fmtDate(a.date), a.therapistName, a.notes ?? ""]),
-      ["Usuario/a", "Escala", "Puntuación", "Fecha", "Terapeuta", "Notas"]
+      ["Usuario/a", "Escala", "Puntuación", "Fecha", "Profesional", "Notas"]
     );
   }
   function exportAppointments() {
     downloadCSV("citas.csv",
       filteredAppointments.map((a) => [a.patientName, fmtDateTime(a.start), String(a.durationMin), a.therapistName, a.type, a.status, a.patientResource ?? ""]),
-      ["Usuario/a", "Inicio", "Duración (min)", "Terapeuta", "Tipo", "Estado", "Centro"]
+      ["Usuario/a", "Inicio", "Duración (min)", "Profesional", "Tipo", "Estado", "Centro"]
     );
   }
 
@@ -449,7 +449,7 @@ function ListadosView() {
                     <TableHead>Inicio</TableHead>
                     <TableHead className="text-right">Seguimientos</TableHead>
                     <TableHead>Última visita</TableHead>
-                    <TableHead>Terapeuta/s</TableHead>
+                    <TableHead>Equipo</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -485,7 +485,7 @@ function ListadosView() {
             </SelectContent>
           </Select>
           <Select value={vTherapist} onValueChange={setVTherapist}>
-            <SelectTrigger className={selClass} style={{ width: 170 }}><SelectValue placeholder="Terapeuta" /></SelectTrigger>
+            <SelectTrigger className={selClass} style={{ width: 170 }}><SelectValue placeholder="Profesional" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todos</SelectItem>
               {(professionals ?? []).map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
@@ -503,7 +503,7 @@ function ListadosView() {
                     <TableHead>Usuario/a</TableHead>
                     <TableHead>Fecha</TableHead>
                     <TableHead>Duración</TableHead>
-                    <TableHead>Terapeuta</TableHead>
+                    <TableHead>Profesional</TableHead>
                     <TableHead>Título</TableHead>
                     <TableHead>Intervenciones</TableHead>
                   </TableRow>
@@ -558,7 +558,7 @@ function ListadosView() {
                     <TableHead>Escala</TableHead>
                     <TableHead>Puntuación</TableHead>
                     <TableHead>Fecha</TableHead>
-                    <TableHead>Terapeuta</TableHead>
+                    <TableHead>Profesional</TableHead>
                     <TableHead>Notas</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -593,7 +593,7 @@ function ListadosView() {
             </SelectContent>
           </Select>
           <Select value={cTherapist} onValueChange={setCTherapist}>
-            <SelectTrigger className={selClass} style={{ width: 170 }}><SelectValue placeholder="Terapeuta" /></SelectTrigger>
+            <SelectTrigger className={selClass} style={{ width: 170 }}><SelectValue placeholder="Profesional" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todos</SelectItem>
               {(professionals ?? []).map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
@@ -618,7 +618,7 @@ function ListadosView() {
                     <TableHead>Usuario/a</TableHead>
                     <TableHead>Inicio</TableHead>
                     <TableHead>Duración</TableHead>
-                    <TableHead>Terapeuta</TableHead>
+                    <TableHead>Profesional</TableHead>
                     <TableHead>Tipo</TableHead>
                     <TableHead>Centro</TableHead>
                     <TableHead>Estado</TableHead>

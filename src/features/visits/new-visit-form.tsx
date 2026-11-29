@@ -276,13 +276,13 @@ export function NewVisitForm({ open, patientId, patientName, previousVisit, edit
           <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 space-y-4">
             {isEditMode ? (
               <div className="space-y-1.5">
-                <Label className="text-xs">Terapeuta <span className="text-destructive">*</span></Label>
+                <Label className="text-xs">Profesional <span className="text-destructive">*</span></Label>
                 <Controller
                   control={control}
                   name="therapistId"
                   render={({ field }) => (
                     <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger><SelectValue placeholder="Selecciona un terapeuta" /></SelectTrigger>
+                      <SelectTrigger><SelectValue placeholder="Selecciona profesional" /></SelectTrigger>
                       <SelectContent>
                         {(professionals ?? []).filter((p) => p.isActive).map((p) => (
                           <SelectItem key={p.id} value={p.id}>{p.name} · {p.role}</SelectItem>

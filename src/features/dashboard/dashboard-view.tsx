@@ -11,16 +11,21 @@ import { useNav } from "@/store/nav";
 import { useIncidents } from "@/features/incidents/hooks";
 import { IncidentIcon } from "@/features/incidents/incident-icon";
 import { IncidentStatusLabel, formatIncidentDate } from "@/features/incidents/incidents-list";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { TasksPanel, tagStyle } from "@/components/tasks-panel";
+import { useTasks, useCreateTask, useUpdateTask, useDeleteTask } from "@/hooks/api";
+import { cn } from "@/lib/utils";
 import { incidentTypeLabel } from "@/lib/incidents";
 import type { Specialty } from "@/types/domain";
 
 function Stat({ value, label, onClick, alert }: { value: number | null; label: string; onClick?: () => void; alert?: boolean }) {
+  const Tag = onClick ? "button" : "span";
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="inline-flex items-baseline gap-1.5 rounded-md text-left hover:opacity-80"
+    <Tag
+      {...(onClick ? { type: "button" as const, onClick } : {})}
+      className={cn("inline-flex items-baseline gap-1.5 rounded-md text-left", onClick && "hover:opacity-80")}
     >
       {value === null ? (
         <Skeleton className="h-6 w-8 self-center" />
@@ -28,7 +33,7 @@ function Stat({ value, label, onClick, alert }: { value: number | null; label: s
         <b className={alert && value > 0 ? "text-[22px] font-bold text-[#b42318]" : "text-[22px] font-bold"}>{value}</b>
       )}
       <span className="text-[13px] text-muted-foreground">{label}</span>
-    </button>
+    </Tag>
   );
 }
 
@@ -43,6 +48,96 @@ function SectionTitle({ title, action, onAction }: { title: string; action?: str
   );
 }
 
+// Tareas en el Inicio: las mismas tareas privadas del panel lateral, para
+// verlas y marcarlas sin abrirlo. Se pueden añadir aquí mismo; las etiquetas
+// y las hechas se gestionan en el panel completo ("Ver todas").
+function TasksSection() {
+  const { data: tasks } = useTasks();
+  const create = useCreateTask();
+  const update = useUpdateTask();
+  const del = useDeleteTask();
+  const [text, setText] = useState("");
+  const [panelOpen, setPanelOpen] = useState(false);
+
+  const pending = (tasks ?? []).filter((t) => !t.done);
+  const shown = pending.slice(0, 6);
+
+  async function add() {
+    const t = text.trim();
+    if (!t) return;
+    await create.mutateAsync({ text: t, tags: [] });
+    setText("");
+  }
+
+  return (
+    <section>
+      <SectionTitle title="Mis tareas" action="Ver todas" onAction={() => setPanelOpen(true)} />
+      <form
+        onSubmit={(e) => { e.preventDefault(); add(); }}
+        className="flex items-center gap-2 border-t py-1.5"
+      >
+        <Plus className="h-4 w-4 shrink-0 text-muted-foreground" />
+        <input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Añadir una tarea y pulsar Intro…"
+          aria-label="Nueva tarea"
+          className="h-8 min-w-0 flex-1 bg-transparent text-sm placeholder:text-muted-foreground focus:outline-none"
+        />
+        {text.trim() && (
+          <button type="submit" disabled={create.isPending} className="text-[13px] font-medium text-primary hover:underline">
+            Añadir
+          </button>
+        )}
+      </form>
+      {!tasks ? (
+        <Skeleton className="h-24 w-full" />
+      ) : shown.length === 0 ? (
+        <p className="border-t py-6 text-sm text-muted-foreground">No tienes tareas pendientes.</p>
+      ) : (
+        <ul>
+          {shown.map((t) => (
+            <li key={t.id} className="group flex items-start gap-3 border-t py-2.5">
+              <Checkbox
+                checked={t.done}
+                onCheckedChange={() => update.mutate({ id: t.id, done: true })}
+                className="mt-0.5"
+                aria-label={`Marcar como hecha: ${t.text}`}
+              />
+              <span className="min-w-0 flex-1 text-sm">
+                {t.text}
+                {t.tags.length > 0 && (
+                  <span className="ml-2 inline-flex flex-wrap gap-1 align-middle">
+                    {t.tags.map((tag) => (
+                      <span key={tag} className={cn("rounded-full border px-1.5 py-px text-[10px] font-medium", tagStyle(tag))}>{tag}</span>
+                    ))}
+                  </span>
+                )}
+              </span>
+              <button
+                type="button"
+                onClick={() => del.mutate(t.id)}
+                className="shrink-0 text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100"
+                aria-label="Eliminar tarea"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </li>
+          ))}
+          {pending.length > shown.length && (
+            <li className="border-t pt-2.5">
+              <button type="button" onClick={() => setPanelOpen(true)} className="text-[13px] text-muted-foreground hover:text-foreground">
+                +{pending.length - shown.length} más
+              </button>
+            </li>
+          )}
+        </ul>
+      )}
+      <TasksPanel open={panelOpen} onClose={() => setPanelOpen(false)} />
+    </section>
+  );
+}
+
 export function DashboardView() {
   const { data, isLoading, dataUpdatedAt } = useDashboard();
   const { user } = useCurrentSession();
@@ -51,6 +146,8 @@ export function DashboardView() {
   const qc = useQueryClient();
   const clinical = !!me && me.userRole !== "admin";
   const { data: incidents } = useIncidents({ limit: 50 });
+  const { data: tasks } = useTasks();
+  const pendingTasks = (tasks ?? []).filter((t) => !t.done).length;
 
   const startOfDay = new Date();
   startOfDay.setHours(0, 0, 0, 0);
@@ -98,6 +195,7 @@ export function DashboardView() {
               qc.invalidateQueries({ queryKey: ["dashboard"] });
               qc.invalidateQueries({ queryKey: ["incidents"] });
               qc.invalidateQueries({ queryKey: ["appointments"] });
+              qc.invalidateQueries({ queryKey: ["tasks"] });
             }}
             className="rounded-md p-1.5 hover:bg-muted hover:text-foreground"
           >
@@ -112,6 +210,7 @@ export function DashboardView() {
         <Stat value={totals ? totals.todayAppointments : null} label="citas hoy" onClick={() => navigate("calendar")} />
         <Stat value={totals ? totals.weekAppointments : null} label="esta semana" onClick={() => navigate("calendar")} />
         <Stat value={totals ? totals.recentVisits : null} label="seguimientos en 30 días" onClick={() => navigate("reports")} />
+        <Stat value={tasks ? pendingTasks : null} label={pendingTasks === 1 ? "tarea pendiente" : "tareas pendientes"} />
         {clinical && (
           <Stat value={incidents ? openIncidents : null} label={openIncidents === 1 ? "incidencia por completar" : "incidencias por completar"} onClick={() => navigate("incidencias")} alert />
         )}
@@ -141,7 +240,9 @@ export function DashboardView() {
           )}
         </section>
 
-        {clinical ? (
+        <TasksSection />
+
+        {clinical && (
           <section>
             <SectionTitle title="Incidencias recientes" action="Ver todas" onAction={() => navigate("incidencias")} />
             {!incidents ? (
@@ -165,10 +266,9 @@ export function DashboardView() {
               </ul>
             )}
           </section>
-        ) : <span />}
-      </div>
+        )}
 
-      <section className="max-w-2xl">
+        <section>
         <SectionTitle title="Usuarios/as por especialidad" />
         {isLoading || !data ? (
           <Skeleton className="h-32 w-full" />
@@ -197,7 +297,8 @@ export function DashboardView() {
             </p>
           </>
         )}
-      </section>
+        </section>
+      </div>
     </div>
   );
 }
