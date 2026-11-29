@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useNav } from "@/store/nav";
-import type { IncidentDTO } from "@/lib/incidents";
+import { incidentTypeLabel, type IncidentDTO } from "@/lib/incidents";
 import { IncidentIcon } from "./incident-icon";
 import { IncidentDialog } from "./incident-dialog";
 import { useIncidents } from "./hooks";
@@ -109,7 +109,7 @@ export function IncidentsList({
                       </span>
                     )}
                     {showPatient && " · "}
-                    {i.type}
+                    {incidentTypeLabel(i)}
                     {i.injury && i.injury !== "No" && <span className="font-normal text-muted-foreground"> · lesión {i.injury.toLowerCase()}</span>}
                   </p>
                   {i.description && <p className="mt-0.5 line-clamp-2 text-[13px] text-foreground/80">{i.description}</p>}
@@ -117,7 +117,7 @@ export function IncidentsList({
                 </div>
                 <div className="hidden flex-col gap-0.5 text-xs text-muted-foreground md:flex">
                   <span>{formatIncidentDate(i.occurredAt)}</span>
-                  <span>{[i.place, i.authorName].filter(Boolean).join(" · ")}</span>
+                  <span>{[i.place, i.responsible ?? i.authorName].filter(Boolean).join(" · ")}</span>
                 </div>
                 <div className="col-start-2 md:col-start-auto md:text-right"><IncidentStatusLabel status={i.status} /></div>
               </button>

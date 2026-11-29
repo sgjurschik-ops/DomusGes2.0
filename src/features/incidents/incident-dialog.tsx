@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { usePatients } from "@/hooks/api";
+import { useMe, usePatients } from "@/hooks/api";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { confirmLeave, useUnsavedChanges, sameData } from "@/store/unsaved";
@@ -40,6 +40,8 @@ type Form = {
   patientId: string;
   when: string;
   type: string;
+  typeOther: string;
+  responsible: string;
   place: string | null;
   description: string;
   injury: string | null;
@@ -47,11 +49,14 @@ type Form = {
   status: "abierta" | "cerrada";
 };
 
-function initialForm(incident?: IncidentDTO | null, patientId?: string): Form {
+function initialForm(incident?: IncidentDTO | null, patientId?: string, myName?: string): Form {
   return {
     patientId: incident?.patientId ?? patientId ?? "",
     when: toLocalInput(incident?.occurredAt),
     type: incident?.type ?? "",
+    typeOther: incident?.typeOther ?? "",
+    // Por defecto, quien la rellena; se puede cambiar (p. ej. una auxiliar).
+    responsible: incident ? (incident.responsible ?? incident.authorName ?? "") : (myName ?? ""),
     place: incident?.place ?? null,
     description: incident?.description ?? "",
     injury: incident?.injury ?? null,
@@ -124,7 +129,8 @@ export function IncidentDialog({
 function IncidentForm({
   patientId, patientLabel, incident, onClose,
 }: { patientId?: string; patientLabel?: string; incident?: IncidentDTO | null; onClose: () => void }) {
-  const [initial] = useState<Form>(() => initialForm(incident, patientId));
+  const { data: me } = useMe();
+  const [initial] = useState<Form>(() => initialForm(incident, patientId, me?.name));
   const [form, setForm] = useState<Form>(initial);
   const set = (p: Partial<Form>) => setForm((f) => ({ ...f, ...p }));
   const isEdit = !!incident;
@@ -142,6 +148,8 @@ function IncidentForm({
       patientId: form.patientId,
       occurredAt: new Date(form.when).toISOString(),
       type: form.type,
+      typeOther: form.type === "Otra" ? form.typeOther.trim() || null : null,
+      responsible: form.responsible.trim() || null,
       place: form.place,
       description: form.description,
       injury: form.injury,
@@ -176,7 +184,7 @@ function IncidentForm({
         <DialogTitle>{isEdit ? "Incidencia" : "Registrar incidencia"}</DialogTitle>
         <DialogDescription>
           {name ?? "Elige a la persona y marca lo que ha pasado."}
-          {isEdit && incident?.authorName ? ` · registrada por ${incident.authorName}` : ""}
+          {isEdit && incident?.authorName ? ` · registrada en Nexo por ${incident.authorName}` : ""}
         </DialogDescription>
       </DialogHeader>
 
@@ -213,6 +221,15 @@ function IncidentForm({
               );
             })}
           </div>
+          {form.type === "Otra" && (
+            <Input
+              autoFocus
+              value={form.typeOther}
+              onChange={(e) => set({ typeOther: e.target.value })}
+              placeholder="¿Qué tipo de incidencia? (p. ej. pérdida de objeto, conflicto con un compañero…)"
+              className="mt-2 h-9 max-w-lg"
+            />
+          )}
         </Row>
         <Row label="Cuándo">
           <Input type="datetime-local" value={form.when} onChange={(e) => set({ when: e.target.value })} className="h-9 w-56" />
@@ -237,6 +254,14 @@ function IncidentForm({
             options={INCIDENT_ACTIONS}
             value={form.actions}
             onChange={(v) => set({ actions: form.actions.includes(v) ? form.actions.filter((a) => a !== v) : [...form.actions, v] })}
+          />
+        </Row>
+        <Row label="Responsable">
+          <Input
+            value={form.responsible}
+            onChange={(e) => set({ responsible: e.target.value })}
+            placeholder="Quién la rellena o se encarga"
+            className="h-9 max-w-sm"
           />
         </Row>
         <Row label="Estado">

@@ -503,6 +503,8 @@ model Incident {
   authorId    String?
   occurredAt  DateTime
   type        String
+  typeOther   String?  // texto libre cuando el tipo es "Otra"
+  responsible String?  // persona responsable / que la rellena
   place       String?
   description String   @default("")
   injury      String?

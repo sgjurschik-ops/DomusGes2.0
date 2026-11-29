@@ -8,7 +8,7 @@ export const INCIDENT_INCLUDE = {
 
 type Row = {
   id: string; patientId: string; authorId: string | null; occurredAt: Date; type: string; place: string | null;
-  description: string; injury: string | null; actions: string; status: string; createdAt: Date; updatedAt: Date;
+  typeOther: string | null; responsible: string | null; description: string; injury: string | null; actions: string; status: string; createdAt: Date; updatedAt: Date;
   patient: { firstName: string; lastName: string };
   author: { name: string; role: string } | null;
 };
@@ -23,6 +23,8 @@ export function mapIncident(r: Row): IncidentDTO {
     authorRole: r.author?.role ?? null,
     occurredAt: r.occurredAt.toISOString(),
     type: r.type,
+    typeOther: r.typeOther,
+    responsible: r.responsible,
     place: r.place,
     description: r.description,
     injury: r.injury,

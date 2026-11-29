@@ -12,6 +12,7 @@ import { useIncidents } from "@/features/incidents/hooks";
 import { IncidentIcon } from "@/features/incidents/incident-icon";
 import { IncidentStatusLabel, formatIncidentDate } from "@/features/incidents/incidents-list";
 import { RefreshCw } from "lucide-react";
+import { incidentTypeLabel } from "@/lib/incidents";
 import type { Specialty } from "@/types/domain";
 
 function Stat({ value, label, onClick, alert }: { value: number | null; label: string; onClick?: () => void; alert?: boolean }) {
@@ -154,7 +155,7 @@ export function DashboardView() {
                     <button type="button" onClick={() => openPatient(i.patientId)} className="flex w-full items-center gap-3 py-2.5 text-left hover:bg-muted/30">
                       <span className="text-[#b42318]"><IncidentIcon type={i.type} className="h-[18px] w-[18px]" /></span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm">{i.type} · {i.patientName}</span>
+                        <span className="block truncate text-sm">{incidentTypeLabel(i)} · {i.patientName}</span>
                         <span className="block text-xs text-muted-foreground">{formatIncidentDate(i.occurredAt)}</span>
                       </span>
                       <IncidentStatusLabel status={i.status} />

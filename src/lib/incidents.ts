@@ -34,6 +34,8 @@ export interface IncidentDTO {
   authorRole: string | null;
   occurredAt: string; // ISO
   type: string;
+  typeOther: string | null;
+  responsible: string | null;
   place: string | null;
   description: string;
   injury: string | null;
@@ -47,6 +49,8 @@ export interface IncidentInput {
   patientId?: string;
   occurredAt: string;
   type: string;
+  typeOther: string | null;
+  responsible: string | null;
   place: string | null;
   description: string;
   injury: string | null;
@@ -64,15 +68,23 @@ export function cleanIncidentInput(raw: unknown): Omit<IncidentInput, "patientId
   const occurred = typeof o.occurredAt === "string" ? new Date(o.occurredAt) : null;
   if (!type || !occurred || Number.isNaN(occurred.getTime())) return null;
   const actions = Array.isArray(o.actions) ? INCIDENT_ACTIONS.filter((a) => (o.actions as unknown[]).includes(a)) : [];
+  const text = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
   return {
     occurredAt: occurred.toISOString(),
     type,
+    typeOther: type === "Otra" ? text(o.typeOther, 120) : null,
+    responsible: text(o.responsible, 120),
     place: pick(INCIDENT_PLACES, o.place),
     description: typeof o.description === "string" ? o.description.slice(0, 4000) : "",
     injury: pick(INCIDENT_INJURY, o.injury),
     actions,
     status: o.status === INCIDENT_STATUS.closed ? INCIDENT_STATUS.closed : INCIDENT_STATUS.open,
   };
+}
+
+// Nombre que se muestra del tipo: el texto libre si es "Otra".
+export function incidentTypeLabel(i: { type: string; typeOther: string | null }): string {
+  return i.type === "Otra" && i.typeOther ? i.typeOther : i.type;
 }
 
 export function parseActions(json: string | null | undefined): string[] {
