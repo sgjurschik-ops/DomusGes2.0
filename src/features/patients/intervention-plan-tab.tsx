@@ -22,6 +22,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { GasAssessmentDTO } from "@/hooks/api";
 import { toast } from "@/hooks/use-toast";
 import { RichTextarea } from "@/components/rich-textarea";
+import { confirmLeave, useUnsavedChanges, sameData } from "@/store/unsaved";
 
 // ─── Types & constants ───────────────────────────────────────────────────────
 
@@ -220,6 +221,7 @@ export function InterventionPlanTab({
   const [goals, setGoals] = useState<Goal[]>([]);
   const [editingDesc, setEditingDesc] = useState(false);
   const [descDraft, setDescDraft] = useState("");
+  useUnsavedChanges(editingDesc && descDraft !== desiredImprovements);
   // Ventana de objetivo: índice que se edita, o "new" para uno nuevo.
   const [dialogTarget, setDialogTarget] = useState<number | "new" | null>(null);
   const [showClosed, setShowClosed] = useState(false);
@@ -427,7 +429,7 @@ export function InterventionPlanTab({
           <p className="text-xs font-semibold text-muted-foreground">Descripción del plan</p>
           <RichTextarea rows={3} tone="filled" value={descDraft} onChange={setDescDraft} />
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setEditingDesc(false)}>Cancelar</Button>
+            <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={() => confirmLeave(() => setEditingDesc(false))}>Cancelar</Button>
             <Button type="button" size="sm" className="h-7 text-xs" disabled={saving}
               onClick={async () => { if (await persist(goals, descDraft, "Descripción guardada")) setEditingDesc(false); }}>
               <Save className="w-3 h-3 mr-1" />Guardar
@@ -528,6 +530,8 @@ function GoalDialog({
 }) {
   const [goal, setGoal] = useState<Goal>(initial);
   const [metaText, setMetaText] = useState("");
+  const [initialGoal] = useState<Goal>(initial);
+  useUnsavedChanges(!sameData(goal, initialGoal) || !!metaText.trim());
   const [showPredefined, setShowPredefined] = useState(isNew);
   const patch = (p: Partial<Goal>) => setGoal((g) => ({ ...g, ...p }));
 
@@ -544,7 +548,7 @@ function GoalDialog({
   }
 
   return (
-    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+    <Dialog open onOpenChange={(o) => { if (!o) confirmLeave(onClose); }}>
       <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{isNew ? "Nuevo objetivo" : "Editar objetivo"}</DialogTitle>
@@ -650,7 +654,7 @@ function GoalDialog({
             </Button>
           ) : <span />}
           <div className="flex gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={onClose}>Cancelar</Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => confirmLeave(onClose)}>Cancelar</Button>
             <Button type="button" size="sm" disabled={saving || !goal.text.trim()} onClick={() => onSave({ ...goal, text: goal.text.trim() })}>
               <Save className="w-3.5 h-3.5 mr-1" />{saving ? "Guardando…" : "Guardar"}
             </Button>
@@ -681,6 +685,7 @@ function GasAssessmentSheet({
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [scores, setScores] = useState<Record<string, number>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
+  useUnsavedChanges(open && (Object.keys(scores).length > 0 || Object.values(notes).some((n) => n.trim())));
 
   function updateScore(goalId: string, score: number) {
     setScores((prev) => ({ ...prev, [goalId]: score }));
@@ -724,7 +729,7 @@ function GasAssessmentSheet({
   }
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open={open} onOpenChange={(o) => (o ? onOpenChange(o) : confirmLeave(() => onOpenChange(false)))}>
       <SheetContent className="sm:max-w-lg overflow-y-auto">
         <SheetHeader>
           <SheetTitle>Valoración formal GAS</SheetTitle>
@@ -884,7 +889,7 @@ td.goal{text-align:left;font-weight:500}
   }
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open={open} onOpenChange={(o) => (o ? onOpenChange(o) : confirmLeave(() => onOpenChange(false)))}>
       <SheetContent className="sm:max-w-2xl overflow-y-auto">
         <SheetHeader>
           <SheetTitle>Informe de valoración GAS</SheetTitle>

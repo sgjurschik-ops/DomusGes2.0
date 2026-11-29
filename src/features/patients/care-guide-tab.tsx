@@ -23,7 +23,9 @@ import {
   type CareFieldDef, type CareFieldValue, type CareGuideData, type CareGuideDTO, type CareIconName, type CareSectionDef,
 } from "@/lib/care-guide";
 import { buildCareGuidePrintHtml, printCareGuide } from "@/lib/care-guide-print";
+import { cleanCareGuide } from "@/lib/care-guide";
 import { Check, Pencil, Printer, Save, X } from "lucide-react";
+import { confirmLeave, useUnsavedChanges, sameData } from "@/store/unsaved";
 
 const ACCENT = "#56608a";
 
@@ -373,6 +375,8 @@ export function CareGuideTab({
     queryFn: () => fetcher(`/api/patients/${patientId}/care-guide`),
   });
   const [draft, setDraft] = useState<CareGuideData | null>(null);
+  const isDirty = !!draft && !!data && !sameData(cleanCareGuide(draft), data.data);
+  useUnsavedChanges(isDirty);
 
   const save = useMutation({
     mutationFn: (d: CareGuideData) =>
@@ -409,7 +413,7 @@ export function CareGuideTab({
         </div>
         <EditView draft={draft} setDraft={setDraft} />
         <div className="sticky bottom-0 z-10 flex justify-end gap-2 border-t bg-background/95 py-3 backdrop-blur">
-          <Button variant="outline" onClick={() => setDraft(null)} disabled={save.isPending}>
+          <Button variant="outline" onClick={() => confirmLeave(() => setDraft(null))} disabled={save.isPending}>
             <X className="mr-1.5 h-4 w-4" /> Cancelar
           </Button>
           <Button onClick={() => save.mutate(draft)} disabled={save.isPending}>

@@ -24,6 +24,7 @@ import type { VisitDTO } from "@/types/domain";
 import { toast } from "@/hooks/use-toast";
 
 import { z } from "zod";
+import { confirmLeave, useUnsavedChanges } from "@/store/unsaved";
 
 // The previous default used `new Date().toISOString().slice(0, 10)`, which
 // takes the UTC calendar date — while the default `time` below is read from
@@ -125,11 +126,12 @@ export function NewVisitForm({ open, patientId, patientName, previousVisit, edit
     watch,
     setValue,
     reset,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<z.input<typeof visitCreateSchema>, any, z.output<typeof visitCreateSchema>>({
     resolver: zodResolver(visitCreateSchema),
     defaultValues: buildDefaults(),
   });
+  useUnsavedChanges(open && isDirty);
 
   // Pending tasks from the previous visit, kept in sync with the parent's
   // already-loaded `visits` query (no separate fetch, no staleness). Not
@@ -259,7 +261,7 @@ export function NewVisitForm({ open, patientId, patientName, previousVisit, edit
   const isSaving = isEditMode ? update.isPending : create.isPending;
 
   return (
-    <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
+    <Sheet open={open} onOpenChange={(o) => !o && confirmLeave(onClose)}>
       <SheetContent side="right" className="w-full sm:max-w-2xl p-0">
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col h-full min-h-0">
           <SheetHeader>
@@ -533,7 +535,7 @@ export function NewVisitForm({ open, patientId, patientName, previousVisit, edit
               </Button>
             ) : <span />}
             <div className="flex gap-2">
-              <Button type="button" variant="outline" onClick={onClose}>Cancelar</Button>
+              <Button type="button" variant="outline" onClick={() => confirmLeave(onClose)}>Cancelar</Button>
               <Button type="submit" disabled={isSaving}>
                 <Save className="w-4 h-4 mr-1.5" />
                 {isSaving ? "Guardando…" : isEditMode ? "Guardar cambios" : "Registrar seguimiento"}

@@ -88,6 +88,7 @@ import {
   ShieldCheck,
   History,
 } from "lucide-react";
+import { confirmLeave, useUnsavedChanges } from "@/store/unsaved";
 
 type ModalState =
   | { kind: "create" }
@@ -500,7 +501,7 @@ function CreateUserDialog({ onClose }: { onClose: () => void }) {
     handleSubmit,
     control,
     reset,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<z.input<typeof professionalCreateSchema>, any, ProfessionalCreateInput>({
     resolver: zodResolver(professionalCreateSchema),
     defaultValues: {
@@ -516,6 +517,7 @@ function CreateUserDialog({ onClose }: { onClose: () => void }) {
       confirmPassword: "",
     },
   });
+  useUnsavedChanges(isDirty);
 
   const selectedUserRole = useWatch({ control, name: "userRole" });
   const isGuest = selectedUserRole === "guest";
@@ -536,7 +538,7 @@ function CreateUserDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
+    <Dialog open onOpenChange={(o) => !o && confirmLeave(onClose)}>
       <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Crear usuario</DialogTitle>
@@ -665,7 +667,7 @@ function CreateUserDialog({ onClose }: { onClose: () => void }) {
           )}
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
+            <Button type="button" variant="outline" onClick={() => confirmLeave(onClose)}>
               Cancelar
             </Button>
             <Button type="submit" disabled={create.isPending}>
@@ -692,7 +694,7 @@ function EditUserDialog({
     register,
     handleSubmit,
     control,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<z.input<typeof professionalUpdateSchema>, any, ProfessionalUpdateInput>({
     resolver: zodResolver(professionalUpdateSchema),
     defaultValues: {
@@ -707,6 +709,7 @@ function EditUserDialog({
       userRole: (prof.userRole ?? (prof.isAdmin ? "admin" : "therapist")) as ProfessionalUpdateInput["userRole"],
     },
   });
+  useUnsavedChanges(isDirty);
 
   async function onSubmit(values: ProfessionalUpdateInput) {
     try {
@@ -723,7 +726,7 @@ function EditUserDialog({
   }
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
+    <Dialog open onOpenChange={(o) => !o && confirmLeave(onClose)}>
       <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Editar usuario</DialogTitle>
@@ -816,7 +819,7 @@ function EditUserDialog({
           />
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
+            <Button type="button" variant="outline" onClick={() => confirmLeave(onClose)}>
               Cancelar
             </Button>
             <Button type="submit" disabled={update.isPending}>

@@ -63,6 +63,7 @@ import type { PatientEvaluationDTO } from "@/lib/evaluations";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ClinicalNotes } from "@/components/clinical-notes";
 import { Mic, MicOff, UserCog, HeartHandshake } from "lucide-react";
+import { confirmLeave, useUnsavedChanges, sameData } from "@/store/unsaved";
 
 /** Reduce a full Nominatim address to "Calle Nº, Ciudad" for display. */
 function shortenAddress(full: string): string {
@@ -403,7 +404,7 @@ export function PatientDetailView() {
         </div>
       </Card>
 
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+      <Tabs value={activeTab} onValueChange={(v) => confirmLeave(() => setActiveTab(v))} className="w-full">
         <TabsList className="inline-flex w-full max-w-4xl items-center gap-1 overflow-x-auto bg-muted/60 py-1">
           <TabsTrigger value="overview" className={cn(TAB_BASE, TAB_ENTRY)}>Resumen</TabsTrigger>
 
@@ -799,7 +800,7 @@ export function PatientDetailView() {
 
         {/* Assessments — hidden for admin */}
         {!isAdmin && <TabsContent value="assessments" className="mt-3">
-          <Tabs value={assessmentSubTab} onValueChange={setAssessmentSubTab} className="w-full">
+          <Tabs value={assessmentSubTab} onValueChange={(v) => confirmLeave(() => setAssessmentSubTab(v))} className="w-full">
             <TabsList className="inline-flex gap-1 bg-muted/60">
               <TabsTrigger value="evaluation" className={SUBTAB}>Valoración</TabsTrigger>
               <TabsTrigger value="scales" className={SUBTAB}>Escalas</TabsTrigger>
@@ -1329,6 +1330,7 @@ function AssessmentForm({ patientId, therapistId, resource }: { patientId: strin
   const [itemScores, setItemScores] = useState<Record<string, number>>({});
   const [copmData, setCopmData] = useState<any>(null);
   const [inventory, setInventory] = useState<AdlInventoryData>(() => buildEmptyAdlInventory());
+  const [emptyInventory] = useState<AdlInventoryData>(() => buildEmptyAdlInventory());
   const [activeCategory, setActiveCategory] = useState<string>(ASSESSMENT_CATEGORIES[0].key);
   const {
     register,
@@ -1336,7 +1338,7 @@ function AssessmentForm({ patientId, therapistId, resource }: { patientId: strin
     reset,
     setValue,
     watch,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<AssessmentCreateInput>({
     resolver: zodResolver(assessmentCreateSchema) as Resolver<AssessmentCreateInput>,
     defaultValues: {
@@ -1351,6 +1353,8 @@ function AssessmentForm({ patientId, therapistId, resource }: { patientId: strin
       date: new Date().toISOString().slice(0, 10),
     },
   });
+  // Escala a medio rellenar: avisa antes de salir sin guardarla.
+  useUnsavedChanges(isDirty || Object.keys(itemScores).length > 0 || copmData != null || !sameData(inventory, emptyInventory));
 
   const scale = watch("scale");
   const isCopm = scale === "COPM";

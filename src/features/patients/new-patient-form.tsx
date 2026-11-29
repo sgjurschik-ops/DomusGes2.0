@@ -33,6 +33,7 @@ import {
 } from "@/lib/schemas";
 import { toast } from "@/hooks/use-toast";
 import { Avatar } from "@/components/domain";
+import { useUnsavedChanges, clearUnsavedChanges } from "@/store/unsaved";
 
 type Props = {
   mode?: "create" | "edit";
@@ -57,7 +58,7 @@ export function NewPatientForm({ mode = "create" }: Props) {
     watch,
     reset,
     setValue,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<PatientCreateInput>({
     resolver: zodResolver(patientCreateSchema) as Resolver<PatientCreateInput>,
     defaultValues: {
@@ -84,6 +85,7 @@ export function NewPatientForm({ mode = "create" }: Props) {
       therapistIds: [],
     },
   });
+  useUnsavedChanges(isDirty);
 
   // Mientras esto es false en modo edición, el formulario NO se muestra
   // (ver guardia más abajo). Evita que el desplegable de clasificación (y
@@ -131,6 +133,7 @@ export function NewPatientForm({ mode = "create" }: Props) {
         });
 
         toast({ title: "Usuario/a actualizado/a", description: updated.fullName });
+        clearUnsavedChanges();
         selectPatient(updated.id);
         navigate("patient-detail");
         return;
@@ -138,6 +141,7 @@ export function NewPatientForm({ mode = "create" }: Props) {
 
       const created = await create.mutateAsync(values);
       toast({ title: "Usuario/a creado/a", description: created.fullName });
+      clearUnsavedChanges();
       selectPatient(created.id);
       navigate("patient-detail");
     } catch (e: any) {

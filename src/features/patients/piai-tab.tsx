@@ -39,6 +39,7 @@ import {
   ClipboardList, Copy, FileDown, FilePlus2, Lock, Pencil, Plus, Save, Trash2, X, Users, Flag, History, CheckCircle2,
   ChevronDown, ChevronRight, MoreHorizontal, Check,
 } from "lucide-react";
+import { confirmLeave, useUnsavedChanges, sameData } from "@/store/unsaved";
 
 const ACCENT = "#56608a";
 
@@ -189,6 +190,9 @@ export function PiaiTab({ patientId, referent, careTeamReferent }: {
   const lastEdited = new Date(piai.lastEditedAt).toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit" });
 
   function goToEntry(h: (typeof history)[number]) {
+    confirmLeave(() => goToEntryNow(h));
+  }
+  function goToEntryNow(h: (typeof history)[number]) {
     setSelectedId(h.piaiId);
     if (h.kind === "review") {
       setHighlightReview(h.reviewId!);
@@ -275,7 +279,7 @@ export function PiaiTab({ patientId, referent, careTeamReferent }: {
       <div className="grid lg:grid-cols-[13rem_minmax(0,1fr)] gap-4 items-start">
         {/* Pantallas medianas: desplegable */}
         <div className="lg:hidden">
-          <Select value={activeSection} onValueChange={setActiveSection}>
+          <Select value={activeSection} onValueChange={(v) => confirmLeave(() => setActiveSection(v))}>
             <SelectTrigger className="h-9 text-sm" aria-label="Apartado del PIA"><SelectValue /></SelectTrigger>
             <SelectContent>
               {navItems.map((n) => <SelectItem key={n.id} value={n.id}>{n.label}{n.done ? " ✓" : ""}</SelectItem>)}
@@ -288,7 +292,7 @@ export function PiaiTab({ patientId, referent, careTeamReferent }: {
             <div key={n.id}>
               {n.group && <p className="px-2.5 pt-3 pb-1 text-[11px] font-medium text-muted-foreground">{n.group}</p>}
               {n.id === "piai-revisiones" && <div className="my-1.5 border-t" />}
-              <button type="button" onClick={() => setActiveSection(n.id)} aria-current={activeSection === n.id}
+              <button type="button" onClick={() => confirmLeave(() => setActiveSection(n.id))} aria-current={activeSection === n.id}
                 className={cn("w-full flex items-center gap-2 rounded-md px-2.5 py-1.5 text-left transition-colors",
                   activeSection === n.id ? "bg-[#56608a]/10 font-semibold text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
                 {n.dot && <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: n.dot }} />}
@@ -503,6 +507,7 @@ function GeneralBlock({ piai, saving, onSave, referent, careTeamReferent }: {
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<PiaiGeneral>(piai.general);
+  useUnsavedChanges(editing && !sameData(draft, piai.general));
   const g = editing ? draft : piai.general;
   const set = (k: keyof PiaiGeneral, v: string) => setDraft((d) => ({ ...d, [k]: v }));
 
@@ -526,7 +531,7 @@ function GeneralBlock({ piai, saving, onSave, referent, careTeamReferent }: {
           ? <RichTextarea tone="filled" rows={3} value={draft.description ?? ""} onChange={(v) => set("description", v)} placeholder="Edad, con quién vive, situación familiar…" />
           : hasHtmlText(g.description) ? <ClinicalNotes html={g.description!} /> : <ReadValue value="" />}
       </Field>
-      {editing && <EditActions saving={saving} onCancel={() => setEditing(false)} onSave={async () => { await onSave(draft); setEditing(false); }} />}
+      {editing && <EditActions saving={saving} onCancel={() => confirmLeave(() => setEditing(false))} onSave={async () => { await onSave(draft); setEditing(false); }} />}
     </BlockCard>
   );
 }
@@ -542,6 +547,7 @@ function GeneralObjectivesBlock({ piai, saving, onSave, onQuickSave, quickSaving
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<PiaiGeneralObjective[]>(piai.generalObjectives);
+  useUnsavedChanges(editing && !sameData(draft, piai.generalObjectives.length ? piai.generalObjectives : [{ id: draft[0]?.id, text: "", actions: [] }]));
   const [newAction, setNewAction] = useState<Record<string, string>>({});
   const items = piai.generalObjectives.filter((o) => o.text.trim());
   const update = (i: number, p: Partial<PiaiGeneralObjective>) => setDraft((d) => d.map((o, j) => (j === i ? { ...o, ...p } : o)));
@@ -579,7 +585,7 @@ function GeneralObjectivesBlock({ piai, saving, onSave, onQuickSave, quickSaving
             onClick={() => setDraft((d) => [...d, { id: newId("go"), text: "", actions: [] }])}>
             <Plus className="w-3 h-3" />Añadir objetivo general
           </button>
-          <EditActions saving={saving} onCancel={() => setEditing(false)}
+          <EditActions saving={saving} onCancel={() => confirmLeave(() => setEditing(false))}
             onSave={async () => { await onSave(draft.filter((o) => o.text.trim()).map((o) => ({ ...o, actions: o.actions.filter((a) => a.text.trim()) }))); setEditing(false); }} />
         </div>
       ) : items.length === 0 ? (
@@ -648,6 +654,7 @@ function SectionBlock({ def, piai, patientId, canEdit, saving, onSave }: {
   const saved: PiaiSectionContent = stored?.content ?? {};
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<PiaiSectionContent>(saved);
+  useUnsavedChanges(editing && !sameData(draft, { ...saved, objectives: saved.objectives?.length ? saved.objectives : [""] }));
   const c = editing ? draft : saved;
   const set = (p: Partial<PiaiSectionContent>) => setDraft((d) => ({ ...d, ...p }));
   const setLeisure = (p: Partial<NonNullable<PiaiSectionContent["leisure"]>>) => setDraft((d) => ({ ...d, leisure: { ...(d.leisure ?? {}), ...p } }));
@@ -763,7 +770,7 @@ function SectionBlock({ def, piai, patientId, canEdit, saving, onSave }: {
       )}
 
       {editing && (
-        <EditActions saving={saving} onCancel={() => setEditing(false)}
+        <EditActions saving={saving} onCancel={() => confirmLeave(() => setEditing(false))}
           onSave={async () => {
             await onSave({
               ...draft,

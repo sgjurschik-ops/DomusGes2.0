@@ -42,6 +42,7 @@ import {
 import { useRoutineRecords, usePatient, occupationalProfileKey } from "@/hooks/api";
 import { useQueryClient } from "@tanstack/react-query";
 import { RichTextarea } from "@/components/rich-textarea";
+import { confirmLeave, useUnsavedChanges } from "@/store/unsaved";
 
 type Profile = Record<string, any>;
 
@@ -233,17 +234,39 @@ export function OccupationalProfileTab({ patientId }: { patientId: string }) {
   const [routineEditorOpen, setRoutineEditorOpen] = useState(false);
   // Per-section editing state
   const [editingSections, setEditingSections] = useState<Record<string, boolean>>({});
+  // Copia de cómo estaba el perfil al empezar a editar, para saber si hay
+  // cambios sin guardar y poder deshacerlos al cancelar.
+  const [snapshot, setSnapshot] = useState<string | null>(null);
+  const [resnap, setResnap] = useState(false);
+  const anyEditing = Object.values(editingSections).some(Boolean);
+  const isDirty = anyEditing && snapshot !== null && JSON.stringify(profile) !== snapshot;
+  useUnsavedChanges(isDirty);
+  useEffect(() => {
+    if (!resnap) return;
+    setSnapshot(JSON.stringify(profile));
+    setResnap(false);
+  }, [resnap, profile]);
 
   const routineRecords = useRoutineRecords(patientId);
   const queryClient = useQueryClient();
 
   function toggleEditing(key: string) {
-    setEditingSections((prev) => ({ ...prev, [key]: !prev[key] }));
+    if (!editingSections[key]) {
+      if (!anyEditing) setSnapshot(JSON.stringify(profile));
+      setEditingSections((prev) => ({ ...prev, [key]: true }));
+      return;
+    }
+    // Salir de la edición sin guardar: si hay cambios, se pregunta y se deshacen.
+    confirmLeave(() => {
+      if (isDirty && snapshot) setProfile(JSON.parse(snapshot));
+      setEditingSections({});
+    });
   }
   function isEditing(key: string) { return !!editingSections[key]; }
   async function saveSection(key: string) {
     await save();
     setEditingSections((prev) => ({ ...prev, [key]: false }));
+    setResnap(true);
   }
 
   useEffect(() => {

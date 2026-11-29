@@ -47,6 +47,7 @@ import {
 import { Trash2, Pencil, BarChart3 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { formatDate } from "@/components/domain";
+import { confirmLeave, useUnsavedChanges, sameData } from "@/store/unsaved";
 
 type Props = {
   assessmentId: string;
@@ -59,7 +60,7 @@ export function AssessmentDetailDialog({ assessmentId, patientId, onClose }: Pro
   const [isEditing, setIsEditing] = useState(false);
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
+    <Dialog open onOpenChange={(o) => !o && confirmLeave(onClose)}>
       <DialogContent className={isEditing ? "max-w-4xl sm:max-w-4xl min-w-0 max-h-[85vh] overflow-y-auto" : "max-w-2xl sm:max-w-2xl min-w-0 max-h-[85vh] overflow-y-auto"}>
         <DialogHeader>
           <DialogTitle>Detalle de la evaluación</DialogTitle>
@@ -77,7 +78,7 @@ export function AssessmentDetailDialog({ assessmentId, patientId, onClose }: Pro
             assessmentId={assessmentId}
             patientId={patientId}
             assessment={assessment}
-            onCancel={() => setIsEditing(false)}
+            onCancel={() => confirmLeave(() => setIsEditing(false))}
             onSaved={onClose}
           />
         ) : (
@@ -347,13 +348,15 @@ function AssessmentEditForm({
   const [inventory, setInventory] = useState<AdlInventoryData>(() =>
     parseAdlInventory(assessment.inventoryData),
   );
+  // Valores de partida, para saber si se ha cambiado algo.
+  const [initialExtras] = useState(() => ({ itemScores, copmData, inventory }));
 
   const {
     register,
     handleSubmit,
     setValue,
     watch,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<AssessmentUpdateInput>({
     resolver: zodResolver(assessmentUpdateSchema) as Resolver<AssessmentUpdateInput>,
     defaultValues: {
@@ -363,6 +366,7 @@ function AssessmentEditForm({
       date: assessment.date.slice(0, 10),
     },
   });
+  useUnsavedChanges(isDirty || !sameData(itemScores, initialExtras.itemScores) || !sameData(copmData, initialExtras.copmData) || !sameData(inventory, initialExtras.inventory));
 
   const scale = watch("scale");
   const isCopm = scale === "COPM";

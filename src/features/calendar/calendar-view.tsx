@@ -97,6 +97,7 @@ import {
   getResourceConfig,
 } from "@/lib/schemas";
 import type { AppointmentDTO, AppointmentStatus, SlotReservationDTO, ReservationCategoryDTO } from "@/types/domain";
+import { confirmLeave, useUnsavedChanges } from "@/store/unsaved";
 
 type ViewMode = "month" | "week" | "day";
 const WEEKDAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
@@ -1856,7 +1857,7 @@ function AppointmentFormDialog({
     reset,
     watch,
     setValue,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<
     z.input<typeof appointmentCreateSchema> | z.input<typeof appointmentUpdateSchema>,
     any,
@@ -1884,6 +1885,7 @@ function AppointmentFormDialog({
             notes: "",
           },
   });
+  useUnsavedChanges(open && isDirty);
 
   // Sync defaults whenever the dialog opens (new preset, or a different
   // appointment being edited).
@@ -1960,7 +1962,7 @@ function AppointmentFormDialog({
   const isPending = create.isPending || update.isPending;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(o) => (o ? onOpenChange(o) : confirmLeave(() => onOpenChange(false)))}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{mode === "edit" ? "Editar cita" : "Nueva cita"}</DialogTitle>
@@ -2159,7 +2161,7 @@ function AppointmentFormDialog({
             <Button
               type="button"
               variant="outline"
-              onClick={() => (mode === "edit" ? onCancelEdit?.() : onOpenChange(false))}
+              onClick={() => confirmLeave(() => (mode === "edit" ? onCancelEdit?.() : onOpenChange(false)))}
             >
               Cancelar
             </Button>
@@ -2215,7 +2217,7 @@ function ReservationFormDialog({
     reset,
     watch,
     setValue,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<
     z.input<typeof slotReservationCreateSchema> | z.input<typeof slotReservationUpdateSchema>,
     any,
@@ -2241,6 +2243,7 @@ function ReservationFormDialog({
             endTime: addMinutesToTimeStr(preset?.time ?? "10:00", 60),
           },
   });
+  useUnsavedChanges(open && isDirty);
 
   useEffect(() => {
     if (!open) return;
@@ -2305,7 +2308,7 @@ function ReservationFormDialog({
   const isPending = create.isPending || update.isPending;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(o) => (o ? onOpenChange(o) : confirmLeave(() => onOpenChange(false)))}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -2439,7 +2442,7 @@ function ReservationFormDialog({
             <Button
               type="button"
               variant="outline"
-              onClick={() => (mode === "edit" ? onCancelEdit?.() : onOpenChange(false))}
+              onClick={() => confirmLeave(() => (mode === "edit" ? onCancelEdit?.() : onOpenChange(false)))}
             >
               Cancelar
             </Button>

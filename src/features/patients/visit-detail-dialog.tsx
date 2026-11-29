@@ -27,6 +27,7 @@ import {
 import { Trash2, Pencil, X, Plus } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { formatDateTime } from "@/components/domain";
+import { confirmLeave, useUnsavedChanges } from "@/store/unsaved";
 
 type Props = {
   visitId: string;
@@ -40,7 +41,7 @@ export function VisitDetailDialog({ visitId, patientId, onClose, initialEdit = f
   const [isEditing, setIsEditing] = useState(initialEdit);
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
+    <Dialog open onOpenChange={(o) => !o && confirmLeave(onClose)}>
       <DialogContent className={isEditing ? "max-w-4xl sm:max-w-4xl min-w-0 max-h-[85vh] overflow-y-auto" : "max-w-2xl sm:max-w-2xl min-w-0 max-h-[85vh] overflow-y-auto"}>
         <DialogHeader>
           <DialogTitle>{isEditing ? "Editar seguimiento" : "Detalle del seguimiento"}</DialogTitle>
@@ -193,7 +194,7 @@ function VisitEditForm({
     control,
     watch,
     setValue,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<z.input<typeof visitUpdateSchema>, any, z.output<typeof visitUpdateSchema>>({
     resolver: zodResolver(visitUpdateSchema),
     defaultValues: {
@@ -208,6 +209,7 @@ function VisitEditForm({
       tasks: visit.tasks ?? [],
     },
   });
+  useUnsavedChanges(isDirty);
 
   const interventions = watch("interventions");
 
@@ -353,7 +355,7 @@ function VisitEditForm({
           {deleteVisit.isPending ? "Eliminando…" : "Eliminar"}
         </Button>
         <div className="flex gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={onCancel}>
+          <Button type="button" variant="outline" size="sm" onClick={() => confirmLeave(onCancel)}>
             Cancelar
           </Button>
           <Button type="submit" size="sm" disabled={update.isPending}>

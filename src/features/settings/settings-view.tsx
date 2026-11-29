@@ -62,6 +62,7 @@ import {
   EyeOff,
   KeyRound,
 } from "lucide-react";
+import { useUnsavedChanges } from "@/store/unsaved";
 
 const CENTRE_STORAGE_KEY = "domusges.settings.centre";
 
@@ -160,6 +161,7 @@ function ProfileTab({ userId }: { userId: string }) {
         }
       : undefined,
   });
+  useUnsavedChanges(isDirty);
 
   async function onSubmit(values: ProfileForm) {
     if (!me) return;
@@ -471,12 +473,13 @@ function ChangePasswordCard() {
     register,
     handleSubmit,
     reset,
-    formState: { errors },
+    formState: { errors, isDirty },
     setError,
   } = useForm<ChangePasswordInput>({
     resolver: zodResolver(changePasswordSchema),
     defaultValues: { currentPassword: "", newPassword: "", confirmPassword: "" },
   });
+  useUnsavedChanges(isDirty);
 
   async function onSubmit(values: ChangePasswordInput) {
     try {

@@ -7,6 +7,7 @@
 
 import { create } from "zustand";
 import type { View } from "@/types/domain";
+import { confirmLeave, hasUnsavedChanges } from "@/store/unsaved";
 
 interface NavState {
   view: View;
@@ -65,13 +66,18 @@ export const useNav = create<NavState>((set, get) => ({
   sidebarOpen: false,
   sidebarCollapsed: readSidebarCollapsed(),
   calendarSelectedDate: null,
+  // Cambiar de pantalla o de usuario/a pregunta antes si hay cambios sin guardar.
   navigate: (view) => {
-    writeHashState(view, view === "patient-detail" ? get().selectedPatientId : null);
-    set({ view, sidebarOpen: false });
+    confirmLeave(() => {
+      writeHashState(view, view === "patient-detail" ? get().selectedPatientId : null);
+      set({ view, sidebarOpen: false });
+    });
   },
   selectPatient: (patientId) => {
-    set({ selectedPatientId: patientId });
-    if (patientId) writeHashState("patient-detail", patientId);
+    confirmLeave(() => {
+      set({ selectedPatientId: patientId });
+      if (patientId) writeHashState("patient-detail", patientId);
+    });
   },
   setSidebarOpen: (open) => set({ sidebarOpen: open }),
   setSidebarCollapsed: (collapsed) => {
@@ -79,7 +85,7 @@ export const useNav = create<NavState>((set, get) => ({
     set({ sidebarCollapsed: collapsed });
   },
   setCalendarSelectedDate: (date) => set({ calendarSelectedDate: date }),
-  back: () => {
+  back: () => confirmLeave(() => {
     const v = get().view;
     if (v === "new-patient" || v === "edit-patient" || v === "patient-detail") {
       set({ view: "patients" });
@@ -88,16 +94,26 @@ export const useNav = create<NavState>((set, get) => ({
       set({ view: "dashboard" });
       writeHashState("dashboard", null);
     }
-  },
+  }),
 }));
 
 // Subscribe to hash changes (back/forward buttons)
 if (typeof window !== "undefined") {
   window.addEventListener("popstate", () => {
     const next = readHashState();
-    useNav.setState({
-      view: next.view,
-      selectedPatientId: next.selectedPatientId,
+    const apply = () => useNav.setState({ view: next.view, selectedPatientId: next.selectedPatientId });
+    if (!hasUnsavedChanges()) {
+      apply();
+      return;
+    }
+    // Botón "atrás" del navegador con cambios sin guardar: se deja la
+    // dirección como estaba y se pregunta; si se confirma, se va a la nueva.
+    const { view, selectedPatientId } = useNav.getState();
+    const nextHash = window.location.hash;
+    window.history.pushState(null, "", selectedPatientId && view === "patient-detail" ? `#/${view}/${selectedPatientId}` : `#/${view}`);
+    confirmLeave(() => {
+      window.history.pushState(null, "", nextHash);
+      apply();
     });
   });
 }
