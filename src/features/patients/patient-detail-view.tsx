@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Avatar, SpecialtyBadge, StatusBadge, ResourceBadge, formatDate, formatDateTime } from "@/components/domain";
+import { Avatar, CategoryAvatar, SpecialtyCode, SpecialtyBadge, StatusBadge, ResourceBadge, formatDate, formatDateTime } from "@/components/domain";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -56,6 +56,8 @@ import { InterventionPlanTab } from "./intervention-plan-tab";
 import { EvaluationTab } from "./evaluation-tab";
 import { PiaiTab } from "./piai-tab";
 import { CareGuideTab } from "./care-guide-tab";
+import { IncidentsList } from "@/features/incidents/incidents-list";
+import type { CareGuideDTO } from "@/lib/care-guide";
 import { PIAI_SECTIONS, type PiaiDTO } from "@/lib/piai";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ListPlus, EyeOff, Lock, ChevronDown, ChevronRight, ChevronUp, Flag, ClipboardPen } from "lucide-react";
@@ -98,7 +100,7 @@ const VISITS_OPEN_COUNT = 5;
 // Separador visual entre grupos de pestañas (definido fuera del render para
 // que React no lo recree en cada pintado).
 function TabSep() {
-  return <span aria-hidden className="h-5 w-px bg-border shrink-0 self-center mx-0.5" />;
+  return null;
 }
 
 export function PatientDetailView() {
@@ -116,6 +118,21 @@ export function PatientDetailView() {
   // cambia el nombre de un par de pestañas para adaptarse a su flujo.
   const isDayCenter = !!patient && patient.resource === "Asociación EM" && patient.emCategory === "Centro de día";
   const isEM = !!patient && patient.resource === "Asociación EM";
+  // Alertas de la guía de cuidados (Centro de día), para verlas en la cabecera.
+  const { data: careGuide } = useQuery<CareGuideDTO>({
+    queryKey: ["care-guide", selectedPatientId],
+    queryFn: () => fetcher(`/api/patients/${selectedPatientId}/care-guide`),
+    enabled: !!selectedPatientId && isDayCenter && !isAdmin,
+    retry: false,
+  });
+  const careAlerts = useMemo(() => {
+    const v = careGuide?.data?.alertas?.alertas;
+    if (!v) return [] as string[];
+    const sel = Array.isArray(v.sel) ? v.sel : v.sel ? [v.sel] : [];
+    const list = sel.map((l) => (v.details?.[l] ? `${l}: ${v.details[l]}` : l));
+    if (v.text?.trim()) list.push(v.text.trim());
+    return list;
+  }, [careGuide]);
   const deletePatient = useDeletePatient();
   const updatePatient = useUpdatePatient();
   const [openAssessmentId, setOpenAssessmentId] = useState<string | null>(null);
@@ -196,14 +213,16 @@ export function PatientDetailView() {
   // violeta, entrada = gris). La pestaña activa se rellena en sólido para que
   // destaque mucho más que antes. `cn`/twMerge hace que estos colores ganen
   // sobre los del componente base.
-  const TAB_BASE = "shrink-0 px-3 py-1.5 rounded-md font-medium data-[state=active]:shadow-sm";
-  const TAB_ENTRY = "text-slate-600 hover:bg-slate-200/60 data-[state=active]:bg-slate-700 data-[state=active]:text-white";
-  const TAB_DAILY = "text-[#1a5c58] hover:bg-[#1a5c58]/10 data-[state=active]:bg-[#1a5c58] data-[state=active]:text-white";
+  // Pestañas subrayadas, discretas: gris y la activa en negro con línea.
+  const TAB_BASE = "h-auto flex-none shrink-0 rounded-none border-0 border-b-2 border-transparent bg-transparent px-0.5 pb-2.5 pt-1 font-medium text-muted-foreground shadow-none hover:text-foreground data-[state=active]:border-foreground data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none";
+  const TAB_ENTRY = "";
+  const TAB_DAILY = "";
   // Documentación en índigo APAGADO (antes índigo vivo, demasiado llamativo).
-  const TAB_DOC = "text-[#56608a] hover:bg-[#56608a]/10 data-[state=active]:bg-[#56608a] data-[state=active]:text-white";
+  const TAB_DOC = "";
   // Medición en morado APAGADO (gris-violeta), menos llamativo que el violeta puro.
-  const TAB_MEASURE = "text-[#6e6587] hover:bg-[#6e6587]/10 data-[state=active]:bg-[#6e6587] data-[state=active]:text-white";
-  const SUBTAB = "px-4 text-[#6e6587] data-[state=active]:bg-[#6e6587] data-[state=active]:text-white data-[state=active]:shadow-sm";
+  const TAB_MEASURE = "";
+  // Sub-pestañas como botón dividido.
+  const SUBTAB = "h-auto flex-none rounded-md border-0 px-3 py-1.5 text-muted-foreground shadow-none data-[state=active]:bg-muted data-[state=active]:font-semibold data-[state=active]:text-foreground data-[state=active]:shadow-none";
 
   // Exporta a PDF imprimible todos los seguimientos de este/a usuario/a,
   // reutilizando los datos ya cargados (no vuelve a pedir nada al servidor).
@@ -288,124 +307,99 @@ export function PatientDetailView() {
             acciones (avisos agrupados, Informe, ⋯) a la derecha;
           - separador fino y una sola línea de datos clave con iconos;
           - a la derecha, panel propio de notas rápidas (siempre visibles). */}
-      <Card className="py-0 gap-0 overflow-hidden">
-        <div className="flex flex-col lg:flex-row">
-          <div className="flex-1 min-w-0 px-4 py-4 sm:px-5">
-            <div className="flex items-center gap-3.5">
-              <Avatar name={patient.fullName} color={patient.color} size={48} />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-x-3 gap-y-1 flex-wrap">
-                  <h2 className="text-xl font-semibold leading-tight">{patient.fullName}</h2>
-                  <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor: STATUS_DOT[patient.status] ?? "#9ca3af" }} />
-                    {patient.status}
-                  </span>
-                  {isEM && patient.informedConsent && (
-                    <span className="inline-flex items-center gap-0.5 text-[11px] text-emerald-700" title="Consentimiento informado firmado">
-                      <ShieldCheck className="w-3.5 h-3.5" />Consentimiento
-                    </span>
-                  )}
-                </div>
-                <p className="text-sm text-muted-foreground mt-0.5">
-                  {[patient.specialty, patient.resource, isEM ? patient.emCategory : null].filter(Boolean).join(" · ")}
-                  {" · "}desde {formatDate(patient.startDate)}
-                </p>
-                <p className="text-sm mt-1 flex items-center gap-1.5">
-                  <Stethoscope className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                  <span className="text-muted-foreground">Diagnóstico:</span>
-                  {patient.diagnosis
-                    ? <span>{patient.diagnosis}</span>
-                    : <button type="button" onClick={() => navigate("edit-patient")} className="text-muted-foreground italic hover:text-primary hover:underline">sin indicar</button>}
-                </p>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0 self-start">
-                {(patient.alerts ?? []).length > 0 && (
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <button type="button" className="inline-flex items-center gap-1 h-8 px-2.5 rounded-md text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100">
-                        <AlertTriangle className="w-3.5 h-3.5" />
-                        {patient.alerts.length} aviso{patient.alerts.length === 1 ? "" : "s"}
-                      </button>
-                    </PopoverTrigger>
-                    <PopoverContent align="end" className="w-64 p-2">
-                      <ul className="space-y-1">
-                        {patient.alerts.map((alert) => (
-                          <li key={alert} className="flex items-start gap-1.5 text-xs">
-                            <AlertTriangle className="w-3 h-3 text-amber-600 mt-0.5 shrink-0" />{alert}
-                          </li>
-                        ))}
-                      </ul>
-                      <button type="button" onClick={() => navigate("edit-patient")} className="mt-2 text-[11px] text-primary hover:underline">Editar avisos</button>
-                    </PopoverContent>
-                  </Popover>
-                )}
-                {/* Contacto: botón fijo arriba, diferenciado del resto */}
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <button type="button" className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-medium bg-[#1a5c58]/10 text-[#1a5c58] border border-[#1a5c58]/25 hover:bg-[#1a5c58]/15 transition-colors">
-                      <Phone className="w-3.5 h-3.5" />Contacto<ChevronDown className="w-3.5 h-3.5" />
-                    </button>
-                  </PopoverTrigger>
-                  <PopoverContent align="end" className="w-72 p-3 space-y-1.5 text-xs">
-                    <div className="flex items-center gap-1.5"><Phone className="w-3 h-3 text-muted-foreground shrink-0" /><span className="text-muted-foreground">Teléfono:</span><span className="font-medium">{patient.phone ?? "—"}</span></div>
-                    <div className="flex items-start gap-1.5"><MapPin className="w-3 h-3 text-muted-foreground shrink-0 mt-0.5" /><span className="text-muted-foreground">Dirección:</span><span className="font-medium">{patient.address ? shortenAddress(patient.address) : "—"}</span></div>
-                    <div className="flex items-start gap-1.5"><User2 className="w-3 h-3 text-muted-foreground shrink-0 mt-0.5" /><span className="text-muted-foreground">Familiar:</span><span className="font-medium">{patient.referentName ? `${patient.referentName} · ${patient.referentPhone ?? ""}` : "—"}</span></div>
-                  </PopoverContent>
-                </Popover>
-                <Button variant="outline" size="sm" className="h-8 text-xs px-3" onClick={() => setReportDialogOpen(true)}>
-                  <FileDown className="w-3.5 h-3.5 mr-1" />Informe
-                </Button>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label="Más acciones"><MoreVertical className="w-4 h-4" /></Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={() => navigate("edit-patient")}><Pencil className="w-4 h-4 mr-2" />Editar</DropdownMenuItem>
-                    {!isAdmin && isTO && !profileHasData && (
-                      patient.occupationalProfileEnabled ? (
-                        <DropdownMenuItem disabled={togglingProfile} onClick={() => setOccupationalProfileEnabled(false)}>
-                          <EyeOff className="w-4 h-4 mr-2" />Ocultar {isDayCenter ? "Historia de Vida" : "Perfil ocupacional"}
-                        </DropdownMenuItem>
-                      ) : (
-                        <DropdownMenuItem disabled={togglingProfile} onClick={() => setOccupationalProfileEnabled(true)}>
-                          <ListPlus className="w-4 h-4 mr-2" />Activar {isDayCenter ? "Historia de Vida" : "Perfil ocupacional"}
-                        </DropdownMenuItem>
-                      )
-                    )}
-                    <DropdownMenuItem variant="destructive" onClick={() => setDeleteDialogOpen(true)}><Trash2 className="w-4 h-4 mr-2" />Eliminar</DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-            </div>
-
-            {/* Equipo en bloque: terapeutas en una línea y referentes juntos en
-                otra; huecos fijos (vacíos con "—") para que siempre se vea
-                ordenado. */}
-            <div className="mt-4 pt-3 border-t grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-1.5 text-sm">
-              <span className={cn("text-[10px] font-bold uppercase tracking-wide text-muted-foreground", isDayCenter && "row-span-2")}>Equipo</span>
-              <div className="flex items-baseline gap-x-5 gap-y-1 flex-wrap">
-                <TeamItem icon={User2} label={patient.therapistNames.length === 1 ? "Terapeuta" : "Terapeutas"}
-                  value={patient.therapistNames.join(", ")} />
-              </div>
-              {isDayCenter && (
-                <div className="flex items-baseline gap-x-5 gap-y-1 flex-wrap">
-                  <TeamItem icon={UserCog} label="Referente técnico/a" value={patient.referent} />
-                  <TeamItem icon={HeartHandshake} label="Referente de cuidados" value={patient.careTeamReferent} />
-                </div>
+      {/* Cabecera compacta: identidad, servicio, equipo y alertas en pocas
+          líneas; acciones a la derecha y notas rápidas al lado. */}
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+        <div className="flex min-w-0 flex-1 items-start gap-3.5">
+          <CategoryAvatar name={patient.fullName} category={patient.emCategory} size={52} className="rounded-xl" />
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h2 className="text-xl font-bold leading-tight">{patient.fullName}</h2>
+              <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                <span className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: STATUS_DOT[patient.status] ?? "#9ca3af" }} />
+                {patient.status}
+              </span>
+              {isEM && patient.informedConsent && (
+                <span className="inline-flex items-center gap-0.5 text-[11px] text-emerald-700" title="Consentimiento informado firmado">
+                  <ShieldCheck className="h-3.5 w-3.5" />Consentimiento
+                </span>
               )}
             </div>
+            <p className="text-[13px] text-muted-foreground">
+              <SpecialtyCode specialty={patient.specialty} />
+              {" · "}
+              {[patient.resource, isEM ? patient.emCategory : null].filter(Boolean).join(" · ")}
+              {" · "}desde {formatDate(patient.startDate)}
+              {" · "}Diagnóstico:{" "}
+              {patient.diagnosis
+                ? <span className="text-foreground">{patient.diagnosis}</span>
+                : <button type="button" onClick={() => navigate("edit-patient")} className="italic hover:text-primary hover:underline">sin indicar</button>}
+            </p>
+            <p className="text-[13px] text-muted-foreground">
+              {patient.therapistNames.length > 0 ? patient.therapistNames.join(", ") : "Sin terapeuta asignado/a"}
+              {isDayCenter && <> · Ref. técnica: <span className="text-foreground">{patient.referent || "—"}</span> · Ref. cuidados: <span className="text-foreground">{patient.careTeamReferent || "—"}</span></>}
+            </p>
+            {(careAlerts.length > 0 || (patient.alerts ?? []).length > 0) && (
+              <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-[13px] font-semibold">
+                {careAlerts.map((a) => (
+                  <span key={a} className="inline-flex items-center gap-1.5 text-[#b42318]">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#b42318]" />{a}
+                  </span>
+                ))}
+                {(patient.alerts ?? []).map((a) => (
+                  <button key={a} type="button" onClick={() => navigate("edit-patient")} className="inline-flex items-center gap-1 text-amber-800 hover:underline" title="Aviso de la ficha (pulsa para editar)">
+                    <AlertTriangle className="h-3.5 w-3.5" />{a}
+                  </button>
+                ))}
+              </p>
+            )}
           </div>
-
-          {!isAdmin && (
-            <div className="border-t lg:border-t-0 lg:border-l bg-[#fbf8ef] px-4 py-3.5">
-              <QuickNotes patientId={patient.id} />
-            </div>
-          )}
+          <div className="flex shrink-0 items-center gap-1.5 self-start">
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" className="h-8 px-3 text-xs"><Phone className="mr-1 h-3.5 w-3.5" />Contacto</Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-72 space-y-1.5 p-3 text-xs">
+                <div className="flex items-center gap-1.5"><Phone className="h-3 w-3 shrink-0 text-muted-foreground" /><span className="text-muted-foreground">Teléfono:</span><span className="font-medium">{patient.phone ?? "—"}</span></div>
+                <div className="flex items-start gap-1.5"><MapPin className="mt-0.5 h-3 w-3 shrink-0 text-muted-foreground" /><span className="text-muted-foreground">Dirección:</span><span className="font-medium">{patient.address ? shortenAddress(patient.address) : "—"}</span></div>
+                <div className="flex items-start gap-1.5"><User2 className="mt-0.5 h-3 w-3 shrink-0 text-muted-foreground" /><span className="text-muted-foreground">Familiar:</span><span className="font-medium">{patient.referentName ? `${patient.referentName} · ${patient.referentPhone ?? ""}` : "—"}</span></div>
+              </PopoverContent>
+            </Popover>
+            <Button variant="outline" size="sm" className="h-8 px-3 text-xs" onClick={() => setReportDialogOpen(true)}>
+              <FileDown className="mr-1 h-3.5 w-3.5" />Informe
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label="Más acciones"><MoreVertical className="h-4 w-4" /></Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => navigate("edit-patient")}><Pencil className="mr-2 h-4 w-4" />Editar</DropdownMenuItem>
+                {!isAdmin && isTO && !profileHasData && (
+                  patient.occupationalProfileEnabled ? (
+                    <DropdownMenuItem disabled={togglingProfile} onClick={() => setOccupationalProfileEnabled(false)}>
+                      <EyeOff className="mr-2 h-4 w-4" />Ocultar {isDayCenter ? "Historia de Vida" : "Perfil ocupacional"}
+                    </DropdownMenuItem>
+                  ) : (
+                    <DropdownMenuItem disabled={togglingProfile} onClick={() => setOccupationalProfileEnabled(true)}>
+                      <ListPlus className="mr-2 h-4 w-4" />Activar {isDayCenter ? "Historia de Vida" : "Perfil ocupacional"}
+                    </DropdownMenuItem>
+                  )
+                )}
+                <DropdownMenuItem variant="destructive" onClick={() => setDeleteDialogOpen(true)}><Trash2 className="mr-2 h-4 w-4" />Eliminar</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
-      </Card>
+
+        {!isAdmin && (
+          <div className="rounded-xl bg-[#fbf8ef] px-4 py-3 lg:w-[340px] lg:shrink-0">
+            <QuickNotes patientId={patient.id} />
+          </div>
+        )}
+      </div>
 
       <Tabs value={activeTab} onValueChange={(v) => confirmLeave(() => setActiveTab(v))} className="w-full">
-        <TabsList className="inline-flex w-full max-w-4xl items-center gap-1 overflow-x-auto bg-muted/60 py-1">
+        <TabsList className="flex h-auto w-full items-end justify-start gap-6 overflow-x-auto rounded-none border-b bg-transparent p-0">
           <TabsTrigger value="overview" className={cn(TAB_BASE, TAB_ENTRY)}>Resumen</TabsTrigger>
 
           {!isAdmin && <TabSep />}
@@ -418,6 +412,7 @@ export function PatientDetailView() {
           {!isAdmin && showOccupationalProfile && <TabsTrigger value="occupational-profile" className={cn(TAB_BASE, TAB_DOC)}>{isDayCenter ? "Historia de Vida" : "Perfil ocupacional"}</TabsTrigger>}
           {!isAdmin && <TabsTrigger value="intervention-plan" className={cn(TAB_BASE, TAB_DOC)}>{isDayCenter ? "PIAI" : "Plan de intervención"}</TabsTrigger>}
           {!isAdmin && isDayCenter && <TabsTrigger value="care-guide" className={cn(TAB_BASE, TAB_DOC)}>Guía de cuidados</TabsTrigger>}
+          {!isAdmin && <TabsTrigger value="incidents" className={cn(TAB_BASE, TAB_DOC)}>Incidencias</TabsTrigger>}
         </TabsList>
 
         {/* Overview */}
@@ -793,6 +788,11 @@ export function PatientDetailView() {
   {isDayCenter ? <PiaiTab patientId={patient.id} referent={patient.referent} careTeamReferent={patient.careTeamReferent} /> : <InterventionPlanTab patientId={patient.id} />}
 </TabsContent>}
 
+{/* Incidencias de esta persona */}
+{!isAdmin && <TabsContent value="incidents" className="mt-3">
+  <IncidentsList patientId={patient.id} patientName={patient.fullName} />
+</TabsContent>}
+
 {/* Guía de cuidados — solo Centro de día */}
 {!isAdmin && isDayCenter && <TabsContent value="care-guide" className="mt-3">
   <CareGuideTab patientId={patient.id} patientName={patient.fullName} referent={patient.referent} careTeamReferent={patient.careTeamReferent} />
@@ -801,7 +801,7 @@ export function PatientDetailView() {
         {/* Assessments — hidden for admin */}
         {!isAdmin && <TabsContent value="assessments" className="mt-3">
           <Tabs value={assessmentSubTab} onValueChange={(v) => confirmLeave(() => setAssessmentSubTab(v))} className="w-full">
-            <TabsList className="inline-flex gap-1 bg-muted/60">
+            <TabsList className="inline-flex h-auto gap-0.5 rounded-lg border bg-transparent p-0.5">
               <TabsTrigger value="evaluation" className={SUBTAB}>Valoración</TabsTrigger>
               <TabsTrigger value="scales" className={SUBTAB}>Escalas</TabsTrigger>
               <TabsTrigger value="evolution" className={SUBTAB}>Evolución</TabsTrigger>
@@ -1165,17 +1165,6 @@ const NOTE_COLORS: { bg: string; border: string }[] = [
 ];
 
 interface QuickNote { id: string; text: string; colorIdx: number; }
-
-// Un dato del equipo en la cabecera: icono + etiqueta gris + nombre (o "—").
-function TeamItem({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value?: string | null }) {
-  return (
-    <span className="inline-flex items-baseline gap-1.5">
-      <Icon className="w-3.5 h-3.5 text-muted-foreground shrink-0 self-center" />
-      <span className="text-muted-foreground">{label}</span>
-      {value ? <span className="font-medium">{value}</span> : <span className="text-muted-foreground/70">—</span>}
-    </span>
-  );
-}
 
 function QuickNotes({ patientId }: { patientId: string }) {
   // Notas privadas del profesional de la sesión. Se cargan desde el servidor

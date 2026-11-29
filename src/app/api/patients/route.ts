@@ -53,14 +53,26 @@ export async function GET(req: NextRequest) {
     orderBy: { lastName: "asc" },
   });
   const { lastVisitMap, nextApptMap } = await getPatientTimelineMap(rows.map((r) => r.id));
+  // Incidencias por completar de cada usuario/a (aviso en el listado).
+  // Administración no ve datos clínicos, así que para ella no se cuentan.
+  const openIncidents = new Map<string, number>();
+  if (!isAdmin && rows.length > 0) {
+    const groups = await db.incident.groupBy({
+      by: ["patientId"],
+      where: { status: "abierta", patientId: { in: rows.map((r) => r.id) } },
+      _count: { _all: true },
+    });
+    for (const g of groups) openIncidents.set(g.patientId, g._count._all);
+  }
   await audit(prof.id, "patient.list", "Patient", null);
   return NextResponse.json(
-    rows.map((r) =>
-      mapPatient(r, {
+    rows.map((r) => ({
+      ...mapPatient(r, {
         lastVisitDate: lastVisitMap.get(r.id) ?? null,
         nextAppointmentDate: nextApptMap.get(r.id) ?? null,
       }),
-    ),
+      openIncidents: openIncidents.get(r.id) ?? 0,
+    })),
   );
 }
 

@@ -26,7 +26,7 @@ interface NavState {
 
 const VALID_VIEWS: View[] = [
   "dashboard", "patients", "patient-detail", "new-patient", "edit-patient",
-  "equipo", "calendar", "reports", "settings", "today", "admin-users", "facturacion",
+  "equipo", "calendar", "reports", "settings", "today", "admin-users", "facturacion", "incidencias",
 ];
 
 // Read initial view from URL hash (e.g. #patients/p1)

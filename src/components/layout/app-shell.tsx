@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeft, Plus, Clock, Activity } from "lucide-react";
 import { MessagingTrigger } from "@/components/messaging-panel";
 import { TasksTrigger } from "@/components/tasks-panel";
+import { PatientSwitcher } from "@/components/layout/patient-switcher";
 
 const VIEW_TITLES: Record<string, string> = {
   dashboard: "Inicio",
@@ -24,6 +25,7 @@ const VIEW_TITLES: Record<string, string> = {
   settings: "Ajustes",
   "admin-users": "Gestión de profesionales",
   facturacion: "Facturación",
+  incidencias: "Incidencias",
 };
 
 // ─── Idle timeout ────────────────────────────────────────────────────────────
@@ -130,31 +132,34 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const showNewPatient = view === "patients";
 
   return (
-    <div className="min-h-screen flex bg-background">
+    <div className="min-h-screen flex bg-sidebar">
       <Sidebar />
-      <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-20 bg-background/80 backdrop-blur border-b border-border">
-          <div className="flex items-center gap-3 px-4 lg:px-6 py-2.5">
-            <SidebarToggle />
-            {/* En la ficha del/de la usuario/a, "Volver" va aquí arriba (antes
-                ocupaba una línea propia dentro de la página). */}
-            {view === "patient-detail" && (
-              <button type="button" onClick={back} aria-label="Volver"
-                className="inline-flex items-center justify-center w-8 h-8 -ml-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted">
-                <ArrowLeft className="w-4 h-4" />
-              </button>
-            )}
-            <h1 className="text-lg font-semibold text-foreground flex-1 truncate">{title}</h1>
-            {showNewPatient && (
-              <Button size="sm" onClick={() => navigate("new-patient")}>
-                <Plus className="w-4 h-4 mr-1" /> Nuevo/a usuario/a
-              </Button>
-            )}
-            <TasksTrigger />
-            <MessagingTrigger />
-          </div>
-        </header>
-        <main className="flex-1 p-4 lg:p-6 overflow-x-clip">{children}</main>
+      {/* Contenido en un panel blanco "flotante" sobre el fondo gris. */}
+      <div className="flex-1 flex flex-col min-w-0 lg:py-3 lg:pr-3">
+        <div className="flex-1 flex flex-col min-w-0 bg-background lg:rounded-2xl lg:border lg:border-border lg:shadow-[0_1px_3px_rgba(16,24,40,0.05)]">
+          <header className="sticky top-0 z-20 bg-background/90 backdrop-blur border-b border-border lg:rounded-t-2xl">
+            <div className="flex items-center gap-3 px-4 lg:px-8 py-2.5">
+              <SidebarToggle />
+              {/* En la ficha del/de la usuario/a, "Volver" va aquí arriba. */}
+              {view === "patient-detail" && (
+                <button type="button" onClick={back} aria-label="Volver"
+                  className="inline-flex items-center justify-center w-8 h-8 -ml-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted">
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
+              )}
+              <h1 className="text-lg font-semibold text-foreground flex-1 truncate">{title}</h1>
+              {view === "patient-detail" && <PatientSwitcher />}
+              {showNewPatient && (
+                <Button size="sm" onClick={() => navigate("new-patient")}>
+                  <Plus className="w-4 h-4 mr-1" /> Nuevo/a usuario/a
+                </Button>
+              )}
+              <TasksTrigger />
+              <MessagingTrigger />
+            </div>
+          </header>
+          <main className="flex-1 p-4 lg:px-8 lg:py-6 overflow-x-clip">{children}</main>
+        </div>
       </div>
 
       {/* Idle timeout warning */}

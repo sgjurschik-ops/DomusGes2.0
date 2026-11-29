@@ -3,7 +3,7 @@
 import { signOut } from "next-auth/react";
 import {
   LayoutDashboard, Users, CalendarDays, FileText, Settings, Receipt,
-  MapPin, ClipboardList, UserCog, ChevronLeft, ChevronRight, LogOut, X,
+  MapPin, ClipboardList, UserCog, ChevronLeft, ChevronRight, LogOut, X, TriangleAlert,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useNav } from "@/store/nav";
@@ -34,6 +34,7 @@ const NAV_ITEMS: NavItem[] = [
   { view: "today", label: "Ruta de hoy", icon: MapPin, roles: ["admin", "therapist"] },
   { view: "patients", label: "Usuarios/as", icon: Users },
   { view: "calendar", label: "Agenda", icon: CalendarDays },
+  { view: "incidencias", label: "Incidencias", icon: TriangleAlert, roles: ["therapist", "guest"] },
   { view: "reports", label: "Informes", icon: FileText, roles: ["admin", "therapist"] },
   { view: "equipo", label: "Equipo", icon: ClipboardList },
   { view: "facturacion", label: "Facturación", icon: Receipt, roles: ["admin"] },
@@ -157,7 +158,7 @@ export function Sidebar() {
                   sidebarCollapsed && "lg:justify-center lg:px-0",
                 )}
               >
-                <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+                <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
                 <span className={cn("flex-1 text-left truncate", sidebarCollapsed && "lg:hidden")}>
                   {activeResourceConfig?.label ?? "Elegir centro"}
                 </span>
@@ -202,7 +203,7 @@ export function Sidebar() {
                     "focus:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
                     sidebarCollapsed && "lg:justify-center lg:px-0",
                     active
-                      ? "bg-sidebar-primary text-sidebar-primary-foreground"
+                      ? "bg-sidebar-primary font-semibold text-sidebar-primary-foreground shadow-sm"
                       : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                   )}
                   aria-current={active ? "page" : undefined}

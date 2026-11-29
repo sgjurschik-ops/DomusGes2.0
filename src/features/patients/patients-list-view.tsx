@@ -115,6 +115,17 @@ function AlertsText({ alerts, className }: { alerts: string[]; className?: strin
   );
 }
 
+// Incidencias por completar: punto rojo, lo único en rojo del listado.
+function OpenIncidents({ count, className }: { count?: number; className?: string }) {
+  if (!count) return null;
+  return (
+    <span className={cn("inline-flex items-center gap-1.5 text-xs font-medium text-[#b42318]", className)}>
+      <span className="h-1.5 w-1.5 rounded-full bg-[#b42318]" />
+      {count === 1 ? "1 incidencia por completar" : `${count} incidencias por completar`}
+    </span>
+  );
+}
+
 function ConsentIcon() {
   return (
     <span title="Consentimiento informado firmado" className="inline-flex shrink-0">
@@ -505,7 +516,10 @@ export function PatientsListView() {
                         </div>
                       </td>
                       <td className="px-4 py-3">
-                        <AlertsText alerts={p.alerts ?? []} />
+                        <div className="flex flex-col gap-1">
+                          <OpenIncidents count={p.openIncidents} />
+                          <AlertsText alerts={p.alerts ?? []} />
+                        </div>
                       </td>
                       <td className={cn("px-4 py-3 whitespace-nowrap tabular-nums", stale ? "text-amber-700" : "text-muted-foreground")}>
                         {formatRelative(p.lastVisitDate)}
@@ -546,6 +560,7 @@ export function PatientsListView() {
                     <p className="text-xs text-muted-foreground mt-0.5">
                       <PatientSubtitle p={p} showResource={!activeResource} showEmCategory={isEM} />
                     </p>
+                    <OpenIncidents count={p.openIncidents} className="mt-1" />
                     <AlertsText alerts={p.alerts ?? []} className="mt-1" />
                   </div>
                   <div className="text-right hidden sm:block">

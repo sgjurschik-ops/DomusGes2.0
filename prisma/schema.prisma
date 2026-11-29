@@ -44,6 +44,7 @@ model Professional {
   evaluations      PatientEvaluation[]
   piais            Piai[]
   careGuidesUpdated CareGuide[]
+  incidents         Incident[]
 
   @@index([isActive])
 }
@@ -94,6 +95,7 @@ model Patient {
   piais         Piai[]
   occupationalProfile OccupationalProfile?
   careGuide     CareGuide?
+  incidents     Incident[]
 
   @@index([status])
   @@index([specialty])
@@ -491,4 +493,27 @@ model CareGuide {
 
   patient     Patient       @relation(fields: [patientId], references: [id], onDelete: Cascade)
   updatedBy   Professional? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+}
+
+// Registro de incidencias (caídas, atragantamientos, conducta…).
+// "actions" es JSON con la lista de actuaciones marcadas (string[]).
+model Incident {
+  id          String   @id @default(cuid())
+  patientId   String
+  authorId    String?
+  occurredAt  DateTime
+  type        String
+  place       String?
+  description String   @default("")
+  injury      String?
+  actions     String   @default("[]")
+  status      String   @default("abierta") // abierta (por completar) | cerrada
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  patient     Patient       @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  author      Professional? @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([patientId, occurredAt])
+  @@index([status, occurredAt])
 }

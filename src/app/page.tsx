@@ -16,6 +16,7 @@ import { BillingView } from "@/features/billing/billing-view";
 import { ReportsView } from "@/features/reports/reports-view";
 import { SettingsView } from "@/features/settings/settings-view";
 import { AdminUsersView } from "@/features/admin/admin-users-view";
+import { IncidentsView } from "@/features/incidents/incidents-view";
 import { Card, CardContent } from "@/components/ui/card";
 import { ShieldAlert } from "lucide-react";
 
@@ -33,6 +34,7 @@ const VIEW_ROLES: Partial<Record<string, UserRole[]>> = {
   facturacion: ["admin"],
   reports: ["admin", "therapist"],
   today: ["admin", "therapist"],
+  incidencias: ["therapist", "guest"],
 };
 
 export default function Home() {
@@ -74,6 +76,7 @@ export default function Home() {
           {view === "reports" && <ReportsView />}
           {view === "settings" && <SettingsView />}
           {view === "admin-users" && <AdminUsersView />}
+          {view === "incidencias" && <IncidentsView />}
         </>
       )}
     </AppShell>

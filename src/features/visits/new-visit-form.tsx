@@ -5,8 +5,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useCreateVisit, useUpdateVisit, useDeleteVisit, useMe, useProfessionals } from "@/hooks/api";
 import { useEffect, useState } from "react";
 import {
-  Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetFooter,
-} from "@/components/ui/sheet";
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -56,7 +56,7 @@ type Props = {
   previousVisit?: VisitDTO;
   /**
    * When set, the panel opens in edit mode for this existing visit instead
-   * of creating a new one — same Sheet, same fields (including Objetivos
+   * of creating a new one — same window, same fields (including Objetivos
    * and Tareas), so editing has full parity with creating instead of
    * falling back to a separate, more limited dialog.
    */
@@ -261,17 +261,17 @@ export function NewVisitForm({ open, patientId, patientName, previousVisit, edit
   const isSaving = isEditMode ? update.isPending : create.isPending;
 
   return (
-    <Sheet open={open} onOpenChange={(o) => !o && confirmLeave(onClose)}>
-      <SheetContent side="right" className="w-full sm:max-w-2xl p-0">
-        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col h-full min-h-0">
-          <SheetHeader>
-            <SheetTitle>{isEditMode ? `Editar ${noun}` : `Nueva ${noun}`}</SheetTitle>
-            <SheetDescription>
+    <Dialog open={open} onOpenChange={(o) => !o && confirmLeave(onClose)}>
+      <DialogContent className="flex max-h-[90vh] min-w-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">
+        <form onSubmit={handleSubmit(onSubmit)} className="flex min-h-0 flex-1 flex-col">
+          <DialogHeader className="border-b px-6 pb-3 pt-5">
+            <DialogTitle>{isEditMode ? `Editar ${noun}` : `Nueva ${noun}`}</DialogTitle>
+            <DialogDescription>
               {isEditMode ? `Corrige los datos registrados · ${patientName}` : patientName}
-            </SheetDescription>
-          </SheetHeader>
+            </DialogDescription>
+          </DialogHeader>
 
-          <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4 space-y-4">
+          <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 space-y-4">
             {isEditMode ? (
               <div className="space-y-1.5">
                 <Label className="text-xs">Terapeuta <span className="text-destructive">*</span></Label>
@@ -527,7 +527,7 @@ export function NewVisitForm({ open, patientId, patientName, previousVisit, edit
             )}
           </div>
 
-          <SheetFooter className="flex-row items-center justify-between gap-2 border-t">
+          <DialogFooter className="flex-row items-center justify-between gap-2 border-t bg-muted/30 px-6 py-3 sm:justify-between">
             {isEditMode ? (
               <Button type="button" variant="destructive" size="sm" onClick={handleDelete} disabled={del.isPending}>
                 <Trash2 className="w-3.5 h-3.5 mr-1" />
@@ -541,9 +541,9 @@ export function NewVisitForm({ open, patientId, patientName, previousVisit, edit
                 {isSaving ? "Guardando…" : isEditMode ? "Guardar cambios" : "Registrar seguimiento"}
               </Button>
             </div>
-          </SheetFooter>
+          </DialogFooter>
         </form>
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   );
 }

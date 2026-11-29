@@ -9,9 +9,6 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import {
-  Sheet, SheetContent, SheetHeader, SheetTitle,
-} from "@/components/ui/sheet";
-import {
   Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import {
@@ -729,11 +726,11 @@ function GasAssessmentSheet({
   }
 
   return (
-    <Sheet open={open} onOpenChange={(o) => (o ? onOpenChange(o) : confirmLeave(() => onOpenChange(false)))}>
-      <SheetContent className="sm:max-w-lg overflow-y-auto">
-        <SheetHeader>
-          <SheetTitle>Valoración formal GAS</SheetTitle>
-        </SheetHeader>
+    <Dialog open={open} onOpenChange={(o) => (o ? onOpenChange(o) : confirmLeave(() => onOpenChange(false)))}>
+      <DialogContent className="max-h-[90vh] min-w-0 overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Valoración formal GAS</DialogTitle>
+        </DialogHeader>
 
         <div className="space-y-6 mt-4">
           {/* ─── New assessment form ─── */}
@@ -834,8 +831,8 @@ function GasAssessmentSheet({
             })}
           </div>
         </div>
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   );
 }
 // ─── GAS Report Sheet (printable summary) ────────────────────────────────────
@@ -889,11 +886,11 @@ td.goal{text-align:left;font-weight:500}
   }
 
   return (
-    <Sheet open={open} onOpenChange={(o) => (o ? onOpenChange(o) : confirmLeave(() => onOpenChange(false)))}>
-      <SheetContent className="sm:max-w-2xl overflow-y-auto">
-        <SheetHeader>
-          <SheetTitle>Informe de valoración GAS</SheetTitle>
-        </SheetHeader>
+    <Dialog open={open} onOpenChange={(o) => (o ? onOpenChange(o) : confirmLeave(() => onOpenChange(false)))}>
+      <DialogContent className="max-h-[90vh] min-w-0 overflow-y-auto sm:max-w-3xl">
+        <DialogHeader>
+          <DialogTitle>Informe de valoración GAS</DialogTitle>
+        </DialogHeader>
 
         <div className="mt-3 mb-2 flex justify-end">
           <Button size="sm" variant="outline" onClick={handlePrint}>
@@ -1006,7 +1003,7 @@ td.goal{text-align:left;font-weight:500}
             </>
           )}
         </div>
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   );
 }

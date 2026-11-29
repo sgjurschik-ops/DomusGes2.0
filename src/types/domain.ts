@@ -45,7 +45,8 @@ export type View =
   | "settings"
   | "today"
   | "admin-users"
-  | "facturacion";
+  | "facturacion"
+  | "incidencias";
 
 // ─── API DTOs (no DB internals) ──────────────────────────────────────────────
 
@@ -94,6 +95,8 @@ export interface PatientDTO {
   lastVisitDate: string | null;
   nextAppointmentDate: string | null;
   quickNotes: string | null;
+  // Incidencias por completar (solo en el listado; 0 si no hay).
+  openIncidents?: number;
 }
 
 export interface VisitDTO {

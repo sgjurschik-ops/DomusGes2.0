@@ -139,6 +139,24 @@ export async function canViewPatient(prof: ProfessionalDTO, patientId: string): 
   return isAssignedTherapist(prof.id, patientId);
 }
 
+// Qué usuarios/as puede ver un/a profesional (misma regla que el listado):
+// - restringidos/as: solo si está asignado/a;
+// - resto: terapeutas ven todos/as; invitados/as solo los/las suyos/as y
+//   los/las de Centro de día. Administración ve todo (pero no datos clínicos).
+export function patientVisibilityWhere(prof: ProfessionalDTO): Prisma.PatientWhereInput {
+  if (prof.userRole === "admin") return {};
+  const nonRestricted: Prisma.PatientWhereInput = prof.userRole === "guest"
+    ? {
+        restricted: false,
+        OR: [
+          { therapists: { some: { id: prof.id } } },
+          { resource: "Asociación EM", emCategory: "Centro de día" },
+        ],
+      }
+    : { restricted: false };
+  return { OR: [{ restricted: true, therapists: { some: { id: prof.id } } }, nonRestricted] };
+}
+
 export async function getPatientTimelineMap(patientIds: string[]) {
   const lastVisitMap = new Map<string, Date>();
   const nextApptMap = new Map<string, Date>();

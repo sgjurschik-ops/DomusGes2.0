@@ -69,13 +69,15 @@
   --chart-3: oklch(0.70 0.12 65);
   --chart-4: oklch(0.55 0.18 10);
   --chart-5: oklch(0.60 0.10 145);
-  --sidebar: oklch(0.20 0.02 180);
-  --sidebar-foreground: oklch(0.96 0 0);
-  --sidebar-primary: oklch(0.55 0.08 180);
-  --sidebar-primary-foreground: oklch(0.98 0 0);
-  --sidebar-accent: oklch(0.25 0.02 180);
-  --sidebar-accent-foreground: oklch(0.98 0 0);
-  --sidebar-border: oklch(0.30 0.02 180);
+  /* Menú lateral claro, del mismo gris que el fondo: el contenido va encima
+     en un panel blanco ("ventana flotante"). */
+  --sidebar: oklch(0.955 0.004 170);
+  --sidebar-foreground: oklch(0.27 0.012 180);
+  --sidebar-primary: oklch(1 0 0);
+  --sidebar-primary-foreground: oklch(0.2 0.015 180);
+  --sidebar-accent: oklch(0.92 0.006 170);
+  --sidebar-accent-foreground: oklch(0.2 0.015 180);
+  --sidebar-border: oklch(0.9 0.006 170);
   --sidebar-ring: oklch(0.55 0.08 180);
 
   /* Pastel-tierra chip palette */
