@@ -406,7 +406,7 @@ export function PatientDetailView() {
         </div>
 
         {!isAdmin && (
-          <div className="rounded-xl bg-[#fbf8ef] px-4 py-3 lg:w-[340px] lg:shrink-0">
+          <div className="rounded-xl bg-[#fbf8ef] px-5 py-3.5 lg:shrink-0">
             <QuickNotes patientId={patient.id} />
           </div>
         )}
@@ -711,7 +711,7 @@ export function PatientDetailView() {
                     className="w-full flex items-center gap-2 rounded-lg border bg-card px-4 py-2 text-left hover:bg-muted/40 transition-colors"
                   >
                     <ChevronRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                    <span className="text-sm font-medium truncate">{v.title ?? "Seguimiento"}</span>
+                    <span className="text-sm font-medium truncate">{v.title || (v.kind === "intervencion" ? "Intervención" : "Seguimiento")}</span>
                     <span className="text-xs text-muted-foreground truncate">· {formatDate(v.date)} · {v.therapistName}</span>
                   </button>
                 );
@@ -721,7 +721,7 @@ export function PatientDetailView() {
                 <CardContent className="p-4">
                   <div className="flex items-start justify-between gap-3 mb-2">
                     <div>
-                      <p className="text-sm font-semibold">{v.title ?? "Seguimiento"}</p>
+                      <p className="text-sm font-semibold">{v.title || (v.kind === "intervencion" ? "Intervención" : "Seguimiento")}</p>
                       <p className="text-xs text-muted-foreground">
                         {formatDateTime(v.date)} · {v.durationMin} min · {v.therapistName}
                         {roleById.get(v.therapistId) ? ` · ${roleById.get(v.therapistId)}` : ""}
@@ -1251,7 +1251,7 @@ function QuickNotes({ patientId }: { patientId: string }) {
 
   const wide = notes.length > 3;
   return (
-    <div className={cn("shrink-0 flex flex-col gap-2 w-full transition-[width]", wide ? "lg:w-[32rem]" : "lg:w-80")}>
+    <div className={cn("shrink-0 flex flex-col gap-2 w-full transition-[width]", wide ? "lg:w-[34rem]" : "lg:w-[22rem]")}>
       <div className="flex items-center justify-between">
         <span className="text-[10px] uppercase tracking-wide font-bold text-muted-foreground flex items-center gap-1" title="Privadas: solo tú las ves">
           <StickyNote className="w-3 h-3" /> Notas rápidas <Lock className="w-2.5 h-2.5" />

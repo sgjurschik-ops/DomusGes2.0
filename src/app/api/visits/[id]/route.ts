@@ -72,7 +72,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
       therapistId: d.therapistId,
       date,
       durationMin: d.durationMin,
-      title: d.title,
+      title: d.title?.trim() || null,
       notes: d.notes,
       interventions: JSON.stringify(d.interventions),
       goalIds: JSON.stringify(d.goalIds ?? []),

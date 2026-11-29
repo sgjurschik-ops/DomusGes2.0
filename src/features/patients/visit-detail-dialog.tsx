@@ -109,7 +109,7 @@ function VisitSummary({
   return (
     <div className="space-y-4">
       <div>
-        <p className="font-semibold text-base">{visit.title ?? "Seguimiento"}</p>
+        <p className="font-semibold text-base">{visit.title || (visit.kind === "intervencion" ? "Intervención" : "Seguimiento")}</p>
         <div className="flex items-center justify-between text-sm mt-0.5">
           <span className="text-muted-foreground">{formatDateTime(visit.date)}</span>
           <span className="text-muted-foreground">{visit.durationMin} min · {visit.therapistName}</span>
@@ -275,7 +275,7 @@ function VisitEditForm({
       <div className="h-px bg-border" />
 
       <div className="space-y-1.5">
-        <Label className="text-sm font-semibold">Título del seguimiento <span className="text-destructive">*</span></Label>
+        <Label className="text-sm font-semibold">Título <span className="font-normal text-muted-foreground">(opcional)</span></Label>
         <Input placeholder="p. ej. Primera valoración, Revisión mensual…" {...register("title")} />
         {errors.title && <p className="text-xs text-destructive">{errors.title.message}</p>}
       </div>

@@ -272,7 +272,8 @@ export const visitCreateSchema = z.object({
   date: z.string().min(1, "La fecha es obligatoria"),
   time: z.string().min(1, "La hora es obligatoria"),
   durationMin: z.coerce.number().int().min(15).max(240).default(60),
-  title: z.string().min(1, "El título es obligatorio"),
+  // Título opcional: si se deja vacío se muestra "Seguimiento"/"Intervención".
+  title: z.string().trim().max(200).default(""),
   notes: z.string().min(1, "Las notas clínicas son obligatorias"),
   interventions: z.array(z.string()).default([]),
   goalIds: z.array(z.string()).default([]),
@@ -287,7 +288,8 @@ export const visitUpdateSchema = z.object({
   date: z.string().min(1, "La fecha es obligatoria"),
   time: z.string().min(1, "La hora es obligatoria"),
   durationMin: z.coerce.number().int().min(15).max(240).default(60),
-  title: z.string().min(1, "El título es obligatorio"),
+  // Título opcional: si se deja vacío se muestra "Seguimiento"/"Intervención".
+  title: z.string().trim().max(200).default(""),
   notes: z.string().min(1, "Las notas clínicas son obligatorias"),
   interventions: z.array(z.string()).default([]),
   goalIds: z.array(z.string()).default([]),

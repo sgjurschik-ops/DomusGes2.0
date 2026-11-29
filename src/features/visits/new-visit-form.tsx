@@ -80,6 +80,8 @@ export function NewVisitForm({ open, patientId, patientName, previousVisit, edit
   const showInterventions = !isIntervention;
   const noun = isIntervention ? "intervención" : "seguimiento";
   const Noun = isIntervention ? "Intervención" : "Seguimiento";
+  // Concordancia: "la intervención" / "el seguimiento".
+  const g = (fem: string, masc: string) => (isIntervention ? fem : masc);
   const create = useCreateVisit();
   const update = useUpdateVisit();
   const del = useDeleteVisit();
@@ -180,7 +182,7 @@ export function NewVisitForm({ open, patientId, patientName, previousVisit, edit
       try {
         const { patientId: _pid, ...updateData } = values;
         await update.mutateAsync({ id: editVisit.id, data: updateData });
-        toast({ title: `${Noun} actualizada`, description: patientName });
+        toast({ title: `${Noun} ${g("actualizada", "actualizado")}`, description: patientName });
         onClose();
       } catch {
         toast({ title: `Error al actualizar ${noun}`, variant: "destructive" });
@@ -210,7 +212,7 @@ export function NewVisitForm({ open, patientId, patientName, previousVisit, edit
       }
       const payload = { ...values, kind, tasks };
       await create.mutateAsync(payload);
-      toast({ title: `${Noun} registrada`, description: patientName });
+      toast({ title: `${Noun} ${g("registrada", "registrado")}`, description: patientName });
       onClose();
     } catch {
       toast({ title: `Error al registrar ${noun}`, variant: "destructive" });
@@ -219,13 +221,13 @@ export function NewVisitForm({ open, patientId, patientName, previousVisit, edit
 
   async function handleDelete() {
     if (!editVisit) return;
-    if (!confirm(`¿Eliminar esta ${noun}? Esta acción no se puede deshacer.`)) return;
+    if (!confirm(`¿Eliminar ${g("esta", "este")} ${noun}? Esta acción no se puede deshacer.`)) return;
     try {
       await del.mutateAsync({ id: editVisit.id, patientId });
-      toast({ title: `${Noun} eliminada` });
+      toast({ title: `${Noun} ${g("eliminada", "eliminado")}` });
       onClose();
     } catch {
-      toast({ title: "Error", description: `No se ha podido eliminar la ${noun}.`, variant: "destructive" });
+      toast({ title: "Error", description: `No se ha podido eliminar ${g("la", "el")} ${noun}.`, variant: "destructive" });
     }
   }
 
@@ -265,7 +267,7 @@ export function NewVisitForm({ open, patientId, patientName, previousVisit, edit
       <DialogContent className="flex max-h-[90vh] min-w-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">
         <form onSubmit={handleSubmit(onSubmit)} className="flex min-h-0 flex-1 flex-col">
           <DialogHeader className="border-b px-6 pb-3 pt-5">
-            <DialogTitle>{isEditMode ? `Editar ${noun}` : `Nueva ${noun}`}</DialogTitle>
+            <DialogTitle>{isEditMode ? `Editar ${noun}` : `${g("Nueva", "Nuevo")} ${noun}`}</DialogTitle>
             <DialogDescription>
               {isEditMode ? `Corrige los datos registrados · ${patientName}` : patientName}
             </DialogDescription>
@@ -324,7 +326,7 @@ export function NewVisitForm({ open, patientId, patientName, previousVisit, edit
             <div className="h-px bg-border" />
 
             <div className="space-y-1.5">
-              <Label className="text-sm font-semibold">Título de la {noun} <span className="text-destructive">*</span></Label>
+              <Label className="text-sm font-semibold">Título <span className="font-normal text-muted-foreground">(opcional)</span></Label>
               <Input placeholder="p. ej. Primera valoración, Revisión mensual…" {...register("title")} />
               {errors.title && <p className="text-xs text-destructive">{errors.title.message}</p>}
             </div>
