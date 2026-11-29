@@ -92,14 +92,14 @@ export function Sidebar() {
           "fixed lg:sticky top-0 z-40 lg:z-0 h-screen shrink-0 bg-sidebar text-sidebar-foreground",
           "flex flex-col transition-[width,transform] duration-200",
           sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0",
-          sidebarCollapsed ? "w-64 lg:w-16" : "w-64",
+          sidebarCollapsed ? "w-64 lg:w-16" : "w-64 lg:w-52",
         )}
         aria-label="Navegación principal"
       >
         {/* Brand */}
         <div className={cn(
           "flex items-center justify-between border-b border-sidebar-border py-4",
-          sidebarCollapsed ? "px-3 lg:flex-col lg:gap-2 lg:py-4" : "px-5 py-5",
+          sidebarCollapsed ? "px-3 lg:flex-col lg:gap-2 lg:py-4" : "px-4 py-4",
         )}>
           <div className={cn(
             "flex items-center gap-2.5",
@@ -190,7 +190,7 @@ export function Sidebar() {
         </div>
 
         {/* Nav */}
-        <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Secciones">
+        <nav className="flex-1 overflow-y-auto px-2.5 py-3" aria-label="Secciones">
           <ul className="space-y-1">
             {items.map((item) => {
               const active = view === item.view;
@@ -199,7 +199,7 @@ export function Sidebar() {
                 <button
                   onClick={() => navigate(item.view)}
                   className={cn(
-                    "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors",
+                    "w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm font-medium transition-colors",
                     "focus:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
                     sidebarCollapsed && "lg:justify-center lg:px-0",
                     active

@@ -325,19 +325,33 @@ export function PatientDetailView() {
                 </span>
               )}
             </div>
+            {/* Cada dato es un bloque que no se parte: si no cabe en la línea,
+                pasa entero a la siguiente. El diagnóstico va en su propia línea. */}
+            <p className="flex flex-wrap gap-x-1.5 text-[13px] text-muted-foreground">
+              {[
+                <SpecialtyCode key="sp" specialty={patient.specialty} />,
+                ...[patient.resource, isEM ? patient.emCategory : null].filter(Boolean).map((t) => <span key={t}>{t}</span>),
+                <span key="since">desde {formatDate(patient.startDate)}</span>,
+              ].map((el, i) => (
+                <span key={i} className="whitespace-nowrap">{i > 0 && "· "}{el}</span>
+              ))}
+            </p>
             <p className="text-[13px] text-muted-foreground">
-              <SpecialtyCode specialty={patient.specialty} />
-              {" · "}
-              {[patient.resource, isEM ? patient.emCategory : null].filter(Boolean).join(" · ")}
-              {" · "}desde {formatDate(patient.startDate)}
-              {" · "}Diagnóstico:{" "}
+              Diagnóstico:{" "}
               {patient.diagnosis
                 ? <span className="text-foreground">{patient.diagnosis}</span>
                 : <button type="button" onClick={() => navigate("edit-patient")} className="italic hover:text-primary hover:underline">sin indicar</button>}
             </p>
-            <p className="text-[13px] text-muted-foreground">
-              {patient.therapistNames.length > 0 ? patient.therapistNames.join(", ") : "Sin terapeuta asignado/a"}
-              {isDayCenter && <> · Ref. técnica: <span className="text-foreground">{patient.referent || "—"}</span> · Ref. cuidados: <span className="text-foreground">{patient.careTeamReferent || "—"}</span></>}
+            <p className="flex flex-wrap gap-x-1.5 text-[13px] text-muted-foreground">
+              <span className="whitespace-nowrap">
+                {patient.therapistNames.length > 0 ? patient.therapistNames.join(", ") : "Sin terapeuta asignado/a"}
+              </span>
+              {isDayCenter && (
+                <>
+                  <span className="whitespace-nowrap">· Ref. técnica: <span className="text-foreground">{patient.referent || "—"}</span></span>
+                  <span className="whitespace-nowrap">· Ref. cuidados: <span className="text-foreground">{patient.careTeamReferent || "—"}</span></span>
+                </>
+              )}
             </p>
             {(careAlerts.length > 0 || (patient.alerts ?? []).length > 0) && (
               <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-[13px] font-semibold">
