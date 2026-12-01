@@ -103,6 +103,119 @@ function TabSep() {
   return null;
 }
 
+// Avisos de la ficha: edición rápida, sin salir de la vista actual.
+// Reutiliza el PATCH del paciente y sus permisos, sin modificar otros datos.
+function PatientAlertsInline({ patientId, alerts, canEdit }: {
+  patientId: string;
+  alerts: string[];
+  canEdit: boolean;
+}) {
+  const update = useUpdatePatient();
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const [original, setOriginal] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const busy = update.isPending;
+  const text = draft.trim();
+
+  function reset() {
+    setDraft("");
+    setEditingIndex(null);
+    setOriginal(null);
+    setError("");
+  }
+
+  async function save(next: string[]) {
+    if (!canEdit || busy) return false;
+    try {
+      const updated = await update.mutateAsync({ id: patientId, data: { alerts: next } });
+      qc.setQueryData(["patients", patientId], updated);
+      toast({ title: "Alertas actualizadas" });
+      return true;
+    } catch {
+      setError("No se ha podido guardar. Comprueba tus permisos e inténtalo de nuevo.");
+      return false;
+    }
+  }
+
+  async function addOrEdit(event: React.FormEvent) {
+    event.preventDefault();
+    if (!text || busy || !canEdit) return;
+    if (text.length > 60) { setError("Máximo 60 caracteres."); return; }
+    if (editingIndex !== null && alerts[editingIndex] !== original) {
+      setError("La alerta ha cambiado. Cancela y selecciónala de nuevo.");
+      return;
+    }
+    if (alerts.some((a, index) => index !== editingIndex && a.trim().toLocaleLowerCase("es") === text.toLocaleLowerCase("es"))) {
+      setError("Esta alerta ya existe.");
+      return;
+    }
+    const next = editingIndex === null ? [...alerts, text] : alerts.map((a, index) => index === editingIndex ? text : a);
+    if (await save(next)) reset();
+  }
+
+  async function remove(index: number) {
+    if (busy || !canEdit || !window.confirm("¿Quitar esta alerta de la ficha?")) return;
+    if (await save(alerts.filter((_, n) => n !== index))) reset();
+  }
+
+  if (!canEdit && alerts.length === 0) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5">
+      {alerts.map((a, index) => canEdit ? (
+        <button key={index} type="button" onClick={() => { reset(); setOpen(true); }} className="inline-flex items-start gap-1 text-[13px] font-semibold text-amber-800 dark:text-amber-300 hover:underline text-left" title="Gestionar alertas">
+          <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />{a}
+        </button>
+      ) : (
+        <span key={index} className="inline-flex items-start gap-1 text-[13px] font-semibold text-amber-800 dark:text-amber-300">
+          <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />{a}
+        </span>
+      ))}
+      {canEdit && (
+        <Popover open={open} onOpenChange={v => { if (!busy) { setOpen(v); if (!v) reset(); } }}>
+          <PopoverTrigger asChild>
+            <Button type="button" variant="outline" size="sm" className="h-7 px-2 text-xs border-amber-200 text-amber-800 dark:text-amber-300">
+              <Plus className="mr-1 h-3.5 w-3.5" />Añadir alerta
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-[min(22rem,calc(100vw-2rem))] space-y-3 p-3">
+            <div>
+              <p className="text-sm font-semibold">Alertas de este/a usuario/a</p>
+              <p className="text-xs text-muted-foreground">Visibles en su ficha y en el listado general de usuarios/as.</p>
+            </div>
+            {alerts.length > 0 && (
+              <ul className="max-h-48 overflow-y-auto divide-y rounded-md border">
+                {alerts.map((a, index) => (
+                  <li key={index} className="flex items-center gap-1 px-2 py-1">
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                    <span className="flex-1 min-w-0 break-words text-xs">{a}</span>
+                    <Button type="button" variant="ghost" size="icon" className="h-7 w-7 shrink-0" disabled={busy} aria-label="Editar alerta" onClick={() => { setEditingIndex(index); setOriginal(a); setDraft(a); setError(""); }}><Pencil className="h-3.5 w-3.5" /></Button>
+                    <Button type="button" variant="ghost" size="icon" className="h-7 w-7 shrink-0 text-destructive" disabled={busy} aria-label="Quitar alerta" onClick={() => remove(index)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <form onSubmit={addOrEdit} className="space-y-2">
+              <Label className="text-xs">{editingIndex === null ? "Nueva alerta" : "Editar alerta"}</Label>
+              <Input aria-label={editingIndex === null ? "Nueva alerta" : "Editar alerta"} value={draft} maxLength={60} placeholder="Ej. Riesgo de caídas" disabled={busy} onChange={e => { setDraft(e.target.value); setError(""); }} />
+              {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] text-muted-foreground">{draft.length}/60</span>
+                <div className="flex items-center gap-1">
+                  {editingIndex !== null && <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={reset}>Cancelar</Button>}
+                  <Button type="submit" size="sm" disabled={busy || !text}>{busy ? "Guardando…" : editingIndex === null ? "Añadir" : "Guardar"}</Button>
+                </div>
+              </div>
+            </form>
+          </PopoverContent>
+        </Popover>
+      )}
+    </div>
+  );
+}
+
 export function PatientDetailView() {
   const { selectedPatientId, navigate, back } = useNav();
   const { data: patient, isLoading } = usePatient(selectedPatientId);
@@ -353,20 +466,21 @@ export function PatientDetailView() {
                 </>
               )}
             </p>
-            {(careAlerts.length > 0 || (patient.alerts ?? []).length > 0) && (
+            {careAlerts.length > 0 && (
               <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-[13px] font-semibold">
-                {careAlerts.map((a) => (
-                  <span key={a} className="inline-flex items-center gap-1.5 text-[#b42318]">
+                {careAlerts.map((a, index) => (
+                  <span key={index} className="inline-flex items-center gap-1.5 text-[#b42318]">
                     <span className="h-1.5 w-1.5 rounded-full bg-[#b42318]" />{a}
                   </span>
                 ))}
-                {(patient.alerts ?? []).map((a) => (
-                  <button key={a} type="button" onClick={() => navigate("edit-patient")} className="inline-flex items-center gap-1 text-amber-800 hover:underline" title="Aviso de la ficha (pulsa para editar)">
-                    <AlertTriangle className="h-3.5 w-3.5" />{a}
-                  </button>
-                ))}
               </p>
             )}
+            <PatientAlertsInline
+              key={patient.id}
+              patientId={patient.id}
+              alerts={patient.alerts ?? []}
+              canEdit={!!me && !isAdmin && patient.therapistIds.includes(me.id)}
+            />
           </div>
           <div className="flex shrink-0 items-center gap-1.5 self-start">
             <Popover>
