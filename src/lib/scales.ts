@@ -590,6 +590,51 @@ export function computeScaleSubscales(
   }));
 }
 
+// Spanish adult JAMAR reference: Sánchez-Torralvo et al., Nutr Hosp 2018;35:98–103,
+// DOI 10.20960/nh.1052, Table III, p. 101. Maximum of three trials of the
+// dominant hand only, age 18–65. Do not extrapolate or interpolate.
+export const JAMAR_ES_SOURCE = "https://doi.org/10.20960/nh.1052";
+export const NHPT_ES_SOURCE = "https://hdl.handle.net/11000/39868";
+export const JAMAR_PERCENTILES = [5, 10, 25, 50, 75, 90, 95] as const;
+type JamarNormRow = { min: number; max: number; sex: number; n: number; values: readonly number[] };
+const JAMAR_ES_ROWS: JamarNormRow[] = [
+  { min: 18, max: 44, sex: 1, n: 125, values: [32.6, 37.6, 42, 48, 57.5, 64, 64.7] },
+  { min: 45, max: 60, sex: 1, n: 164, values: [34.5, 37.5, 44, 50, 55.8, 62, 66] },
+  { min: 61, max: 65, sex: 1, n: 71, values: [26.6, 29.2, 34, 40, 47, 54, 58.2] },
+  { min: 18, max: 44, sex: 2, n: 175, values: [18, 20, 23, 26, 30, 33.4, 36.4] },
+  { min: 45, max: 60, sex: 2, n: 216, values: [15, 18, 22, 26, 30, 34, 38] },
+  { min: 61, max: 65, sex: 2, n: 58, values: [12.8, 14, 18, 22, 28, 31.1, 34] },
+];
+export function jamarHand(scores: Record<string, number>, side: "msd" | "msi") {
+  const values = [1, 2, 3].map(i => scores[`${side}_${i}`]).filter(v => Number.isFinite(v) && v >= 0);
+  return { values, count: values.length, mean: values.length ? values.reduce((a,b) => a+b, 0) / values.length : null, max: values.length ? Math.max(...values) : null };
+}
+export function clinicalNumber(n: number) {
+  return new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 }).format(n);
+}
+export function jamarReference(scores: Record<string, number>) {
+  const age = scores.refAge;
+  const row = JAMAR_ES_ROWS.find(r => Number.isInteger(age) && age >= r.min && age <= r.max && scores.refSex === r.sex);
+  const side = scores.refHand === 1 ? "msd" : scores.refHand === 2 ? "msi" : null;
+  if (!row || !side || scores.refProtocol !== 1) return null;
+  const hand = jamarHand(scores, side);
+  if (hand.count !== 3 || hand.max === null) return null;
+  const value = hand.max;
+  const exact = row.values.indexOf(value);
+  const next = row.values.findIndex(v => v > value);
+  const interval = exact >= 0 ? `P${JAMAR_PERCENTILES[exact]} (valor tabulado)` : next === 0 ? "< P5" : next === -1 ? "> P95" : `P${JAMAR_PERCENTILES[next-1]}–P${JAMAR_PERCENTILES[next]}`;
+  return { row, side, value, interval, median: row.values[3], difference: (value / row.values[3] - 1) * 100 };
+}
+export function nhptTime(scores: Record<string, number>, side: "dominant" | "nonDominant"): number | null {
+  const value = scores[side];
+  return scores[`${side}_incomplete`] !== 1 && Number.isFinite(value) && value > 0 ? value : null;
+}
+export function nhptLabel(scores: Record<string, number>, side: "dominant" | "nonDominant") {
+  if (scores[`${side}_incomplete`] === 1) return "No completa";
+  const v = nhptTime(scores, side);
+  return v === null ? "—" : `${clinicalNumber(v)} s`;
+}
+
 export function computeScaleTotal(scaleId: string, itemScores: Record<string, number>): number {
   const def = STRUCTURED_SCALE_DEFINITIONS[scaleId];
   if (def) return def.items.reduce((sum, item) => sum + (itemScores[item.id] ?? 0), 0);
@@ -610,14 +655,15 @@ export function isScaleComplete(scaleId: string, itemScores: Record<string, numb
     return def.items.every((item) => itemScores[item.id] !== undefined);
   }
   // Measurement scales — at least the primary field(s)
-  if (scaleId === "9HPT" || scaleId === "Box and Block") {
+  if (scaleId === "9HPT") return (["dominant", "nonDominant"] as const).some(side => nhptTime(itemScores, side) !== null || itemScores[`${side}_incomplete`] === 1);
+  if (scaleId === "Box and Block") {
     return itemScores["dominant"] !== undefined;
   }
   if (scaleId === "TUG") {
     return itemScores["time"] !== undefined;
   }
   if (scaleId === "JAMAR") {
-    return itemScores["msd_1"] !== undefined || itemScores["msi_1"] !== undefined;
+    return jamarHand(itemScores, "msd").count > 0 || jamarHand(itemScores, "msi").count > 0;
   }
   if (scaleId === "Minnesota") {
     // All 3 trials × 2 sides required
@@ -637,10 +683,8 @@ export function formatScaleScore(scaleId: string, itemScores: Record<string, num
   }
   // Measurement scales
   if (scaleId === "9HPT") {
-    const dom = itemScores["dominant"];
-    const noDom = itemScores["nonDominant"];
-    if (dom === undefined && noDom === undefined) return "";
-    return `Dom: ${dom ?? "—"}s / No dom: ${noDom ?? "—"}s`;
+    if (!isScaleComplete("9HPT", itemScores)) return "";
+    return `Dom: ${nhptLabel(itemScores, "dominant")} / No dom: ${nhptLabel(itemScores, "nonDominant")}`;
   }
   if (scaleId === "Box and Block") {
     const dom = itemScores["dominant"];
@@ -655,14 +699,13 @@ export function formatScaleScore(scaleId: string, itemScores: Record<string, num
     return `${time}s${aid ? ` (${aid})` : ""}`;
   }
   if (scaleId === "JAMAR") {
-    const keys = Object.keys(itemScores).filter((k) => k.startsWith("msd_")).sort();
-    const msdVals = keys.map((k) => itemScores[k]).filter((v) => v !== undefined);
-    const msiKeys = Object.keys(itemScores).filter((k) => k.startsWith("msi_")).sort();
-    const msiVals = msiKeys.map((k) => itemScores[k]).filter((v) => v !== undefined);
-    if (msdVals.length === 0 && msiVals.length === 0) return "";
-    const msdStr = msdVals.length > 0 ? `MSD: ${msdVals.join("-")}` : "MSD: —";
-    const msiStr = msiVals.length > 0 ? `MSI: ${msiVals.join("-")}` : "MSI: —";
-    return `${msdStr} / ${msiStr} kg`;
+    const d = jamarHand(itemScores, "msd");
+    const i = jamarHand(itemScores, "msi");
+    if (!d.count && !i.count) return "";
+    const handLabel = (h: ReturnType<typeof jamarHand>) => h.max === null ? "—" : `${h.values.join(" / ")} kg (máx. ${clinicalNumber(h.max)}; media ${clinicalNumber(h.mean!)})`;
+    const ref = jamarReference(itemScores);
+    const norm = ref ? ` · Ref. ES 2018 MD: ${ref.interval}, mediana ${clinicalNumber(ref.median)} kg` : "";
+    return `MSD: ${handLabel(d)} / MSI: ${handLabel(i)}${norm}`;
   }
   if (scaleId === "Minnesota") {
     const trials: string[] = [];
