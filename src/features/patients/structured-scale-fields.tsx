@@ -7,6 +7,7 @@ import {
   computeScaleSubscales,
   generateAreaSummaryData,
   formatScaleScore,
+  JAMAR_ES_SOURCE, NHPT_ES_SOURCE, JAMAR_PERCENTILES, jamarHand, jamarReference, clinicalNumber,
   TUG_AIDS,
   TUG_ASSISTANCE,
   type ScaleItem,
@@ -160,8 +161,14 @@ function ScaleItemRow({
 // ─── Measurement scale form fields ──────────────────────────────────────────
 function MeasurementScaleFields({ scale, itemScores, onChange }: Props) {
   function set(key: string, value: number | string) {
-    const num = typeof value === "string" ? parseFloat(value) : value;
-    if (!isNaN(num)) onChange({ ...itemScores, [key]: num });
+    const next = { ...itemScores };
+    if (value === "") delete next[key];
+    else {
+      const num = typeof value === "string" ? Number(value) : value;
+      if (!Number.isFinite(num) || num < 0) return;
+      next[key] = num;
+    }
+    onChange(next);
   }
 
   const score = formatScaleScore(scale, itemScores);
@@ -173,17 +180,23 @@ function MeasurementScaleFields({ scale, itemScores, onChange }: Props) {
           Nine Hole Peg Test — Evalúa la destreza manual fina y la coordinación de cada miembro superior. Cuanto menor sea el tiempo, mejor destreza manual.
         </p>
         <div className="grid sm:grid-cols-2 gap-3">
-          <div className="space-y-1.5">
-            <Label className="text-xs">Mano dominante (segundos)</Label>
-            <Input type="number" step="0.1" min="0" placeholder="Ej. 18.5"
-              value={itemScores["dominant"] ?? ""} onChange={(e) => set("dominant", e.target.value)} />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs">Mano no dominante (segundos)</Label>
-            <Input type="number" step="0.1" min="0" placeholder="Ej. 22.3"
-              value={itemScores["nonDominant"] ?? ""} onChange={(e) => set("nonDominant", e.target.value)} />
-          </div>
+          {(["dominant", "nonDominant"] as const).map(side => (
+            <div key={side} className="space-y-2">
+              <Label className="text-xs">{side === "dominant" ? "Mano dominante" : "Mano no dominante"} (segundos)</Label>
+              <Input type="number" step="0.1" min="0.1" disabled={itemScores[side + "_incomplete"] === 1}
+                value={itemScores[side] ?? ""} onChange={e => set(side, e.target.value)} />
+              <label className="flex items-center gap-2 text-xs">
+                <input type="checkbox" checked={itemScores[side + "_incomplete"] === 1} onChange={e => {
+                  const next = { ...itemScores };
+                  if (e.target.checked) { next[side + "_incomplete"] = 1; delete next[side]; }
+                  else delete next[side + "_incomplete"];
+                  onChange(next);
+                }} /> No consigue completar la prueba
+              </label>
+            </div>
+          ))}
         </div>
+        <p className="text-xs text-muted-foreground">Sin comparación normativa automática: tablas españolas pendientes de verificar. <a className="underline" href={NHPT_ES_SOURCE} target="_blank" rel="noreferrer">NHPT-E, Moreno Morente (2025).</a></p>
         {score && <p className="text-sm font-medium bg-accent/40 rounded-md px-3 py-2">{score}</p>}
       </div>
     );
@@ -271,6 +284,30 @@ function MeasurementScaleFields({ scale, itemScores, onChange }: Props) {
             </div>
           </div>
         ))}
+        <div className="rounded-lg border p-3 space-y-3">
+          <h4 className="text-sm font-semibold">Referencia española · JAMAR</h4>
+          <div className="grid sm:grid-cols-3 gap-3">
+            <label className="space-y-1 text-xs block">Edad en la valoración
+              <Input type="number" min="0" max="120" step="1" value={itemScores.refAge ?? ""} onChange={e => set("refAge", e.target.value)} />
+            </label>
+            <div className="space-y-1"><Label className="text-xs">Sexo de referencia</Label>
+              <Select value={itemScores.refSex ? String(itemScores.refSex) : ""} onValueChange={v => set("refSex", v)}>
+                <SelectTrigger><SelectValue placeholder="Seleccionar" /></SelectTrigger>
+                <SelectContent><SelectItem value="1">Hombre</SelectItem><SelectItem value="2">Mujer</SelectItem><SelectItem value="3">No aplicable</SelectItem></SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1"><Label className="text-xs">Mano dominante</Label>
+              <Select value={itemScores.refHand ? String(itemScores.refHand) : ""} onValueChange={v => set("refHand", v)}>
+                <SelectTrigger><SelectValue placeholder="Seleccionar" /></SelectTrigger>
+                <SelectContent><SelectItem value="1">Derecha</SelectItem><SelectItem value="2">Izquierda</SelectItem><SelectItem value="3">No determinada</SelectItem></SelectContent>
+              </Select>
+            </div>
+          </div>
+          <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={itemScores.refProtocol === 1} onChange={e => set("refProtocol", e.target.checked ? 1 : 0)} />
+            Confirmo que los tres intentos de la mano dominante siguen el protocolo del estudio de referencia.
+          </label>
+          <JamarReferenceSummary itemScores={itemScores} />
+        </div>
         {score && <p className="text-sm font-medium bg-accent/40 rounded-md px-3 py-2">{score}</p>}
       </div>
     );
@@ -305,4 +342,30 @@ function MeasurementScaleFields({ scale, itemScores, onChange }: Props) {
   }
 
   return null;
+}
+
+export function JamarReferenceSummary({ itemScores }: { itemScores: Record<string, number> }) {
+  const ref = jamarReference(itemScores);
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-2">
+        {(["msd", "msi"] as const).map(side => {
+          const h = jamarHand(itemScores, side);
+          return <div key={side} className="rounded-md border bg-muted/30 p-3">
+            <p className="text-xs text-muted-foreground">{side === "msd" ? "Derecha" : "Izquierda"} · {h.count}/3 intentos</p>
+            <p className="text-lg font-semibold">{h.max === null ? "—" : clinicalNumber(h.max) + " kg"}</p>
+            <p className="text-xs">Máximo · Media: {h.mean === null ? "—" : clinicalNumber(h.mean) + " kg"}</p>
+          </div>;
+        })}
+      </div>
+      {ref ? <div className="rounded-md border p-3 space-y-2">
+        <p className="text-xs text-muted-foreground">Mano dominante · {ref.row.min}–{ref.row.max} años</p>
+        <p className="font-semibold">{ref.interval}</p>
+        <p className="text-sm">Mediana: {clinicalNumber(ref.median)} kg · Diferencia: {clinicalNumber(ref.difference)} %</p>
+        <div className="overflow-x-auto"><table className="w-full text-center text-xs"><thead><tr>{JAMAR_PERCENTILES.map(p => <th key={p} className="p-1">P{p}</th>)}</tr></thead><tbody><tr>{ref.row.values.map((v,i) => <td key={i} className="p-1">{clinicalNumber(v)}</td>)}</tr></tbody></table></div>
+        <p className="text-xs text-muted-foreground">Comparación descriptiva, no diagnóstico ni medida de cambio clínicamente significativo.</p>
+      </div> : <p className="text-xs text-muted-foreground">Comparación disponible solo entre 18 y 65 años, con sexo de referencia, dominancia y tres intentos válidos según el protocolo.</p>}
+      <a className="text-xs text-primary underline" href={JAMAR_ES_SOURCE} target="_blank" rel="noreferrer">Sánchez-Torralvo et al. (2018), tabla III · estudio original</a>
+    </div>
+  );
 }
