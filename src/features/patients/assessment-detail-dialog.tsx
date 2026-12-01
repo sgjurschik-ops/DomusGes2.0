@@ -26,7 +26,7 @@ import {
   summarizeAdlInventory,
   type AdlInventoryData,
 } from "@/lib/adl-inventory";
-import { StructuredScaleFields } from "./structured-scale-fields";
+import { StructuredScaleFields, JamarReferenceSummary } from "./structured-scale-fields";
 import { CopmFields, formatCopmScore, type CopmData } from "./copm-fields";
 import { AreaSummaryView } from "./area-summary-view";
 import {
@@ -293,6 +293,8 @@ function AssessmentSummary({
           <p className="text-sm font-semibold font-mono">{assessment.score}</p>
         </div>
       )}
+
+      {assessment.scale === "JAMAR" && assessment.itemScores && <JamarReferenceSummary itemScores={assessment.itemScores} />}
 
       {!isCopm && assessment.areaSummary && <AreaSummaryView data={assessment.areaSummary} />}
 
