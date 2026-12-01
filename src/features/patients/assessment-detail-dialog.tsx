@@ -288,13 +288,13 @@ function AssessmentSummary({
             })}
           </ul>
         </>
+      ) : String(assessment.scale) === "JAMAR" && assessment.itemScores ? (
+        <JamarReferenceSummary itemScores={assessment.itemScores} />
       ) : (
         <div className="rounded-lg border bg-muted/40 px-4 py-3">
           <p className="text-sm font-semibold font-mono">{assessment.score}</p>
         </div>
       )}
-
-      {String(assessment.scale) === "JAMAR" && assessment.itemScores && <JamarReferenceSummary itemScores={assessment.itemScores} />}
 
       {!isCopm && assessment.areaSummary && <AreaSummaryView data={assessment.areaSummary} />}
 
