@@ -294,7 +294,7 @@ function AssessmentSummary({
         </div>
       )}
 
-      {assessment.scale === "JAMAR" && assessment.itemScores && <JamarReferenceSummary itemScores={assessment.itemScores} />}
+      {String(assessment.scale) === "JAMAR" && assessment.itemScores && <JamarReferenceSummary itemScores={assessment.itemScores} />}
 
       {!isCopm && assessment.areaSummary && <AreaSummaryView data={assessment.areaSummary} />}
 
