@@ -287,7 +287,6 @@ function MeasurementScaleFields({ scale, itemScores, onChange }: Props) {
           </div>
         ))}
         <JamarReferenceSummary itemScores={itemScores} onChange={onChange} />
-        {score && <p className="text-sm font-medium bg-accent/40 rounded-md px-3 py-2">{score}</p>}
       </div>
     );
   }
@@ -324,9 +323,8 @@ function MeasurementScaleFields({ scale, itemScores, onChange }: Props) {
 }
 
 
+
 export function JamarReferenceSummary({ itemScores, onChange }: { itemScores: Record<string, number>; onChange?: (scores: Record<string, number>) => void }) {
-  // Existing evaluations may predate the demographic fields. In read-only
-  // detail, let the clinician consult the reference without altering the record.
   const [preview, setPreview] = useState<Record<string, number>>({});
   const scores = onChange ? itemScores : { ...itemScores, ...preview };
   function set(key: string, value: string | number) {
@@ -339,73 +337,79 @@ export function JamarReferenceSummary({ itemScores, onChange }: { itemScores: Re
     } else setPreview(prev => ({ ...prev, [key]: n }));
   }
   const row = jamarNormRow(scores);
-  // A descriptive preview is available without protocol confirmation;
-  // never describe it as a validated clinical comparison until confirmed.
   const ref = jamarReference({ ...scores, refProtocol: 1 });
   const d = jamarHand(scores, "msd"), i = jamarHand(scores, "msi");
   const asymmetry = d.max !== null && i.max !== null && Math.max(d.max, i.max) > 0
     ? 100 * Math.abs(d.max - i.max) / Math.max(d.max, i.max) : null;
   const rows = row ? [row] : [1, 2].flatMap(sex => [18, 45, 61].map(age => jamarNormRow({refAge: age, refSex: sex}))).filter((r): r is NonNullable<ReturnType<typeof jamarNormRow>> => r !== null);
-  const classification = ref ? ref.value < ref.row.values[0] ? "Por debajo de P5" : ref.value > ref.row.values[6] ? "Por encima de P95" : "Dentro del intervalo P5–P95" : null;
+  const low = ref !== null && ref.value < ref.row.values[0];
+  const high = ref !== null && ref.value > ref.row.values[6];
+  const classification = low ? "Fuerza inferior al intervalo de referencia" : high ? "Fuerza superior al intervalo de referencia" : "Fuerza dentro del intervalo de referencia";
+  const dominantKnown = scores.refHand === 1 || scores.refHand === 2;
+  const demographicsKnown = row !== null && dominantKnown;
+  const fmt = (v: number | null) => v === null ? "—" : clinicalNumber(v) + " kg";
   return (
-    <section className="rounded-lg border p-3 space-y-4">
-      <h4 className="text-sm font-semibold">JAMAR · Comparación con población española</h4>
-      {!onChange && <p className="text-xs text-muted-foreground">Selecciona los datos de referencia para consultar el resultado aquí mismo. Para guardarlos en la evaluación, pulsa Editar.</p>}
+    <section className="space-y-3">
+      <h4 className="text-sm font-semibold">Resultado de fuerza de prensión</h4>
       <div className="grid grid-cols-2 gap-2">
-        {(["msd", "msi"] as const).map(side => {
-          const h = jamarHand(scores, side);
-          return <div key={side} className="rounded-md border bg-muted/30 p-3">
-            <p className="text-xs text-muted-foreground">{side === "msd" ? "Derecha" : "Izquierda"} · {h.count}/3 intentos</p>
-            <p className="text-lg font-semibold">{h.max === null ? "—" : clinicalNumber(h.max) + " kg"}</p>
-            <p className="text-xs">Máximo · Media: {h.mean === null ? "—" : clinicalNumber(h.mean) + " kg"}</p>
-          </div>;
-        })}
+        {([{side: "msd", label: "Derecha", hand: d}, {side: "msi", label: "Izquierda", hand: i}] as const).map(({side, label, hand}) => (
+          <div key={side} className="rounded-lg border bg-muted/25 px-3 py-2">
+            <p className="text-xs text-muted-foreground">Mano {label.toLowerCase()}{(side === "msd" && scores.refHand === 1) || (side === "msi" && scores.refHand === 2) ? " · dominante" : ""}</p>
+            <p className="text-xl font-semibold tabular-nums">{fmt(hand.max)}</p>
+            <p className="text-xs text-muted-foreground">Máximo de {hand.count} {hand.count === 1 ? "intento" : "intentos"}</p>
+          </div>
+        ))}
       </div>
-      {asymmetry !== null && <p className="text-xs text-muted-foreground">Diferencia entre máximos de ambas manos: {clinicalNumber(asymmetry)} % respecto a la mano más fuerte.</p>}
-      <div className="grid sm:grid-cols-3 gap-3">
+      {asymmetry !== null && <p className="text-sm">{d.max === i.max ? "Misma fuerza máxima en ambas manos." : `Mano ${d.max! > i.max! ? "izquierda" : "derecha"}: ${clinicalNumber(asymmetry)} % menos de fuerza que la otra.`}</p>}
+      <div className="rounded-lg border p-3 space-y-2">
+        <p className="text-xs font-medium text-muted-foreground">Comparación con población española · mano dominante</p>
+        {ref ? <>
+          <p className={"text-base font-semibold " + (low || high ? "text-amber-700 dark:text-amber-300" : "text-foreground")}>{classification}</p>
+          <div className="grid grid-cols-2 gap-2 text-sm">
+            <div><p className="text-xs text-muted-foreground">Resultado</p><p className="font-semibold">{fmt(ref.value)}</p></div>
+            <div><p className="text-xs text-muted-foreground">Intervalo habitual (P5–P95)</p><p className="font-semibold">{clinicalNumber(ref.row.values[0])}–{clinicalNumber(ref.row.values[6])} kg</p></div>
+          </div>
+          <p className="text-xs text-muted-foreground">Valor central: {fmt(ref.median)} · {scores.refSex === 1 ? "Hombre" : "Mujer"}, {scores.refAge} años · {ref.side === "msd" ? "derecha" : "izquierda"} dominante</p>
+          {high && <p className="text-xs text-amber-700 dark:text-amber-300">Comprueba que la medición está en kg y no en libras (lb).</p>}
+          {scores.refProtocol !== 1 && <p className="text-xs text-amber-700 dark:text-amber-300">Orientativo: falta confirmar el protocolo.</p>}
+        </> : <>
+          <p className="text-sm text-muted-foreground">{!row ? "Introduce edad (18–65 años) y sexo para consultar la referencia." : !dominantKnown ? "Selecciona la mano dominante." : "Completa sus tres intentos para interpretar el resultado."}</p>
+          {row && <p className="text-sm font-medium">Intervalo habitual: {clinicalNumber(row.values[0])}–{clinicalNumber(row.values[6])} kg · Valor central: {fmt(row.values[3])}</p>}
+        </>}
+        <p className="text-xs text-muted-foreground">No hay baremo para la mano no dominante en este estudio.</p>
+      </div>
+      {(onChange || !demographicsKnown) && <div className="grid sm:grid-cols-3 gap-2">
         <label className="space-y-1 text-xs block">Edad en la valoración
           <Input type="number" min="0" max="120" step="1" value={scores.refAge >= 0 ? scores.refAge : ""} onChange={e => set("refAge", e.target.value)} />
         </label>
         <div className="space-y-1"><Label className="text-xs">Sexo de referencia</Label>
           <Select value={scores.refSex > 0 ? String(scores.refSex) : ""} onValueChange={v => set("refSex", v)}>
-            <SelectTrigger><SelectValue placeholder="Seleccionar" /></SelectTrigger>
+            <SelectTrigger className="w-full"><SelectValue placeholder="Seleccionar" /></SelectTrigger>
             <SelectContent><SelectItem value="1">Hombre</SelectItem><SelectItem value="2">Mujer</SelectItem><SelectItem value="3">No aplicable</SelectItem></SelectContent>
           </Select>
         </div>
         <div className="space-y-1"><Label className="text-xs">Mano dominante</Label>
           <Select value={scores.refHand > 0 ? String(scores.refHand) : ""} onValueChange={v => set("refHand", v)}>
-            <SelectTrigger><SelectValue placeholder="Seleccionar" /></SelectTrigger>
+            <SelectTrigger className="w-full"><SelectValue placeholder="Seleccionar" /></SelectTrigger>
             <SelectContent><SelectItem value="1">Derecha</SelectItem><SelectItem value="2">Izquierda</SelectItem><SelectItem value="3">No determinada</SelectItem></SelectContent>
           </Select>
         </div>
-      </div>
-      {row && <div className="grid grid-cols-2 gap-2">
-        <div className="rounded-md border p-3"><p className="text-xs text-muted-foreground">Intervalo P5–P95</p><p className="text-lg font-semibold">{clinicalNumber(row.values[0])}–{clinicalNumber(row.values[6])} kg</p></div>
-        <div className="rounded-md border p-3"><p className="text-xs text-muted-foreground">Mediana (P50)</p><p className="text-lg font-semibold">{clinicalNumber(row.values[3])} kg</p></div>
       </div>}
-      {ref ? <div className="rounded-md border p-3 space-y-2">
-        <p className="text-xs text-muted-foreground">Mano dominante {ref.side === "msd" ? "derecha" : "izquierda"} · {ref.row.min}–{ref.row.max} años</p>
-        <p className={"text-sm font-semibold " + (ref.value < ref.row.values[0] ? "text-amber-700 dark:text-amber-300" : "text-foreground")}>{classification}</p>
-        <p className="text-sm">Resultado: <strong>{clinicalNumber(ref.value)} kg</strong> · {ref.interval}</p>
-        <p className="text-sm">Diferencia respecto a P50: {clinicalNumber(ref.difference)} %</p>
-        <div className="relative h-3 rounded-full bg-muted overflow-hidden" role="img" aria-label="Posición del resultado en el intervalo P5 a P95">
-          <div className="absolute inset-y-0 bg-primary/25" style={{left:"10%",right:"10%"}} />
-          <div className="absolute inset-y-0 w-1 bg-foreground" style={{left: `${Math.min(99, Math.max(0, 10 + 80 * (ref.value - ref.row.values[0]) / (ref.row.values[6] - ref.row.values[0])))}%`}} />
+      {!onChange && !demographicsKnown && <p className="text-xs text-muted-foreground">Consulta temporal. Pulsa Editar para guardar estos datos.</p>}
+      {onChange && <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={scores.refProtocol === 1} onChange={e => set("refProtocol", e.target.checked ? 1 : 0)} />
+        Confirmo el protocolo de medición (tres intentos de la mano dominante, sentado/a, hombro neutro, codo a 90°, descanso de al menos un minuto).
+      </label>}
+      <details className="rounded-md border px-3 py-2 text-xs">
+        <summary className="cursor-pointer font-medium">Ver intentos, percentiles y fuente científica</summary>
+        <div className="space-y-2 pt-3">
+          <p>Derecha: {d.values.map(clinicalNumber).join(" / ") || "—"} kg · Media: {fmt(d.mean)}</p>
+          <p>Izquierda: {i.values.map(clinicalNumber).join(" / ") || "—"} kg · Media: {fmt(i.mean)}</p>
+          {ref && <p>Percentil: {ref.interval} · Diferencia respecto a P50: {clinicalNumber(ref.difference)} %.</p>}
+          <div className="overflow-x-auto"><table className="w-full text-center"><thead><tr className="bg-muted/50"><th className="p-1 text-left">Sexo / edad</th>{JAMAR_PERCENTILES.map(p => <th key={p} className="p-1">P{p}</th>)}</tr></thead><tbody>{rows.map(r => <tr key={r.sex + ":" + r.min} className="border-t"><th className="p-1 text-left font-medium whitespace-nowrap">{r.sex === 1 ? "H" : "M"} {r.min}–{r.max}</th>{r.values.map((v,k) => <td key={k} className="p-1">{clinicalNumber(v)}</td>)}</tr>)}</tbody></table></div>
+          <p className="text-muted-foreground">P5–P95 comprende el 90 % central de los valores de referencia de población sana de 18–65 años. Es una comparación descriptiva, no un diagnóstico ni una medida de cambio clínicamente significativo.</p>
+          <a className="text-primary underline" href={JAMAR_ES_SOURCE} target="_blank" rel="noreferrer">Sánchez-Torralvo et al. (2018), tabla III · estudio original</a>
         </div>
-        <div className="flex justify-between text-xs text-muted-foreground"><span>P5: {clinicalNumber(ref.row.values[0])}</span><span>P95: {clinicalNumber(ref.row.values[6])}</span></div>
-        {scores.refProtocol !== 1 && <p className="text-xs text-amber-700 dark:text-amber-300">Comparación orientativa: protocolo de medición aún no confirmado.</p>}
-      </div> : <p className="text-sm text-muted-foreground">{!row ? "Selecciona edad (18–65 años) y sexo para elegir el baremo. Puedes consultar todos los valores debajo." : "Selecciona la mano dominante y registra sus tres intentos para calcular el resultado."}</p>}
-      <div className="overflow-x-auto">
-        <table className="w-full text-center text-xs">
-          <thead><tr className="bg-muted/50"><th className="p-1 text-left">Sexo / edad</th>{JAMAR_PERCENTILES.map(p => <th key={p} className="p-1">P{p}</th>)}</tr></thead>
-          <tbody>{rows.map(r => <tr key={r.sex + ":" + r.min} className="border-t"><th className="p-1 text-left font-medium whitespace-nowrap">{r.sex === 1 ? "H" : "M"} {r.min}–{r.max}</th>{r.values.map((v,k) => <td key={k} className="p-1">{clinicalNumber(v)}</td>)}</tr>)}</tbody>
-        </table>
-      </div>
-      <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={scores.refProtocol === 1} onChange={e => set("refProtocol", e.target.checked ? 1 : 0)} />
-        Confirmo protocolo: tres intentos de la mano dominante, sentado/a, hombro neutro, codo a 90°, descanso de al menos un minuto.
-      </label>
-      <p className="text-xs text-muted-foreground">Baremos de mano dominante de población sana de 18–65 años; no extrapolables a la otra mano ni a otras edades. P5–P95 es un intervalo descriptivo, no un diagnóstico. Comprueba las unidades del dinamómetro (kg, no libras).</p>
-      <a className="text-xs text-primary underline" href={JAMAR_ES_SOURCE} target="_blank" rel="noreferrer">Sánchez-Torralvo et al. (2018), tabla III · estudio original</a>
+      </details>
     </section>
   );
 }
