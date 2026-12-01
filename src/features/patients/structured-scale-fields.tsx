@@ -378,7 +378,7 @@ export function JamarReferenceSummary({ itemScores, onChange }: { itemScores: Re
         </>}
         <p className="text-xs text-muted-foreground">No hay baremo para la mano no dominante en este estudio.</p>
       </div>
-      {(onChange || !demographicsKnown) && <div className="grid sm:grid-cols-3 gap-2">
+      {(onChange || !demographicsKnown || Object.keys(preview).length > 0) && <div className="grid sm:grid-cols-3 gap-2">
         <label className="space-y-1 text-xs block">Edad en la valoración
           <Input type="number" min="0" max="120" step="1" value={scores.refAge >= 0 ? scores.refAge : ""} onChange={e => set("refAge", e.target.value)} />
         </label>
@@ -395,7 +395,7 @@ export function JamarReferenceSummary({ itemScores, onChange }: { itemScores: Re
           </Select>
         </div>
       </div>}
-      {!onChange && !demographicsKnown && <p className="text-xs text-muted-foreground">Consulta temporal. Pulsa Editar para guardar estos datos.</p>}
+      {!onChange && (!demographicsKnown || Object.keys(preview).length > 0) && <p className="text-xs text-muted-foreground">Consulta temporal. Pulsa Editar para guardar estos datos.</p>}
       {onChange && <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={scores.refProtocol === 1} onChange={e => set("refProtocol", e.target.checked ? 1 : 0)} />
         Confirmo el protocolo de medición (tres intentos de la mano dominante, sentado/a, hombro neutro, codo a 90°, descanso de al menos un minuto).
       </label>}
