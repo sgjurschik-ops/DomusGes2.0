@@ -98,19 +98,13 @@ function PatientSubtitle({ p, showResource, showEmCategory }: { p: PatientDTO; s
   );
 }
 
-// Avisos en texto ámbar discreto (sin pastilla). Muestra los dos primeros y
-// un "+N" si hay más.
+// Alertas visibles directamente en las vistas de tabla y tarjetas.
 function AlertsText({ alerts, className }: { alerts: string[]; className?: string }) {
   if (alerts.length === 0) return null;
-  const shown = alerts.slice(0, 2).join(" · ");
-  const extra = alerts.length - 2;
   return (
-    <span className={cn("inline-flex items-start gap-1.5 text-xs text-amber-800", className)} title={alerts.join("\n")}>
-      <AlertTriangle className="w-3.5 h-3.5 mt-px shrink-0 text-amber-600" aria-hidden />
-      <span>
-        {shown}
-        {extra > 0 && <span className="text-muted-foreground"> +{extra}</span>}
-      </span>
+    <span className={cn("inline-flex min-w-0 items-start gap-1.5 text-xs text-amber-800 dark:text-amber-300", className)} title={alerts.join("\n")}>
+      <AlertTriangle className="w-3.5 h-3.5 mt-px shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
+      <span className="min-w-0 break-words">{alerts.join(" · ")}</span>
     </span>
   );
 }
