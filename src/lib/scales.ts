@@ -612,9 +612,12 @@ export function jamarHand(scores: Record<string, number>, side: "msd" | "msi") {
 export function clinicalNumber(n: number) {
   return new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 }).format(n);
 }
-export function jamarReference(scores: Record<string, number>) {
+export function jamarNormRow(scores: Record<string, number>) {
   const age = scores.refAge;
-  const row = JAMAR_ES_ROWS.find(r => Number.isInteger(age) && age >= r.min && age <= r.max && scores.refSex === r.sex);
+  return JAMAR_ES_ROWS.find(r => Number.isInteger(age) && age >= r.min && age <= r.max && scores.refSex === r.sex) ?? null;
+}
+export function jamarReference(scores: Record<string, number>) {
+  const row = jamarNormRow(scores);
   const side = scores.refHand === 1 ? "msd" : scores.refHand === 2 ? "msi" : null;
   if (!row || !side || scores.refProtocol !== 1) return null;
   const hand = jamarHand(scores, side);
