@@ -764,6 +764,7 @@ function MonthView({
   const gridStart = startOfWeek(monthStart, { weekStartsOn: 1 });
   const gridEnd = endOfWeek(monthEnd, { weekStartsOn: 1 });
   const days = eachDayOfInterval({ start: gridStart, end: gridEnd }).filter((d) => !isWeekend(d));
+  useNowMinutes(); // Refresh past-day shading when the date changes.
   const today = new Date();
   const [dragOverDay, setDragOverDay] = useState<string | null>(null);
 
@@ -790,6 +791,7 @@ function MonthView({
           const dayReservations = reservationsForDay(reservations, day);
           const inMonth = isSameMonth(day, cursor);
           const isToday = isSameDay(day, today);
+          const isPastDay = startOfDay(day) < startOfDay(today);
           const dayKey = day.toISOString();
           const isDragOver = dragOverDay === dayKey;
           const totalItems = dayAppts.length + dayReservations.length;
@@ -818,8 +820,8 @@ function MonthView({
                 else onDropReservation(payload.id, newStart);
               }}
               className={`group flex min-h-[92px] flex-col gap-1 border-l border-t p-1.5 sm:min-h-[110px] ${
-                inMonth ? "" : "bg-muted/25"
-              } ${isDragOver ? "bg-primary/5 ring-2 ring-inset ring-primary" : ""}`}
+                isDragOver ? "bg-primary/5 ring-2 ring-inset ring-primary" : isPastDay ? "bg-muted/80" : inMonth ? "" : "bg-muted/25"
+              }`}
             >
               <div className="flex items-center justify-between">
                 <button
@@ -955,6 +957,7 @@ function WeekView({
 }: SharedViewProps & { cursor: Date }) {
   const weekStart = startOfWeek(cursor, { weekStartsOn: 1 });
   const days = Array.from({ length: WORK_DAYS }, (_, i) => addDays(weekStart, i));
+  useNowMinutes(); // Refresh past-day shading when the date changes.
   const today = new Date();
   const hours = Array.from({ length: HOUR_END - HOUR_START + 1 }, (_, i) => HOUR_START + i);
 
@@ -975,7 +978,7 @@ function WeekView({
                   key={d.toISOString()}
                   role="columnheader"
                   aria-current={isToday ? "date" : undefined}
-                  className="flex flex-col items-center gap-0.5 py-2"
+                  className={`flex flex-col items-center gap-0.5 py-2 ${startOfDay(d) < startOfDay(today) ? "bg-muted/80" : ""}`}
                 >
                   <div className={`text-[11px] font-medium uppercase tracking-wide ${isToday ? "text-primary" : "text-muted-foreground"}`}>
                     {WEEKDAYS[(d.getDay() + 6) % 7]}
@@ -1134,7 +1137,9 @@ function DayColumn({
 }) {
   const hours = Array.from({ length: HOUR_END - HOUR_START + 1 }, (_, i) => HOUR_START + i);
   const nowMinutes = useNowMinutes();
-  const isToday = isSameDay(day, new Date());
+  const today = new Date();
+  const isToday = isSameDay(day, today);
+  const isPastDay = startOfDay(day) < startOfDay(today);
   const nowOffsetMin = nowMinutes - HOUR_START * 60;
   const showNowLine = isToday && nowOffsetMin >= 0 && nowOffsetMin <= (HOUR_END + 1 - HOUR_START) * 60;
   const nowTop = (nowOffsetMin / 60) * HOUR_PX;
@@ -1271,7 +1276,7 @@ function DayColumn({
     <div
       ref={colRef}
       role="gridcell"
-      className="relative border-l"
+      className={`relative border-l ${isPastDay ? "bg-muted/80" : ""}`}
       style={{ height: (HOUR_END - HOUR_START + 1) * HOUR_PX }}
       onDragOver={(e) => {
         e.preventDefault();
