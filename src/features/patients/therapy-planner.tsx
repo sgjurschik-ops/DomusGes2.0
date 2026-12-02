@@ -13,11 +13,13 @@ const stages = [
 export function TherapyPlanner({
   goals,
   patientId,
+  demo = false,
   evaluations = [],
   visits = [],
 }: {
   goals: Goal[];
   patientId: string;
+  demo?: boolean;
   evaluations?: ContextItem[];
   visits?: ContextItem[];
 }) {
@@ -60,6 +62,7 @@ export function TherapyPlanner({
   const endpoint =
     "/api/patients/" + encodeURIComponent(patientId) + "/therapy-plans";
   useEffect(() => {
+    if (demo) return;
     let alive = true;
     fetch(endpoint)
       .then((r) => {
@@ -75,7 +78,7 @@ export function TherapyPlanner({
     return () => {
       alive = false;
     };
-  }, [endpoint]);
+  }, [endpoint, demo]);
   function load(row: Saved) {
     const d = row.payload;
     setStage(d.stage);setOverviewGoal(d.goal);setOverview(false);
@@ -98,12 +101,7 @@ export function TherapyPlanner({
     setBusy(true);
     setMessage("");
     try {
-      const r = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: copy ? null : current,
-          payload: {
+      const payload: Draft = {
             stage,
             performance: copy ? "Sin observar" : performance,
             goal,
@@ -116,11 +114,15 @@ export function TherapyPlanner({
             status: copy ? "Pendiente" : status,
             notes: copy ? "" : notes,
             date,
-          },
-        }),
-      });
-      if (!r.ok) throw Error();
-      const row: Saved = await r.json();
+      };
+      let row: Saved;
+      if (demo) {
+        row = {id: (!copy && current) || crypto.randomUUID(), payload, updatedAt:new Date().toISOString()};
+      } else {
+        const response = await fetch(endpoint, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({id:copy?null:current,payload})});
+        if (!response.ok) throw Error();
+        row = await response.json();
+      }
       setSaved((old) => [row, ...old.filter((x) => x.id !== row.id)]);
       setCurrent(row.id);
       if (copy) load(row);
