@@ -163,7 +163,7 @@ export function TherapyPlanner({
             setCurrent(null);
             setStatus("Pendiente");
             setNotes("");
-            setChosen([]);
+            setChosen(suggestHomeActivities(goals.find(g=>g.id===target)?.text ?? "", "Todas", false));
             setReview(false);
             setGoal(target);
             setMessage("");
@@ -171,58 +171,64 @@ export function TherapyPlanner({
   }
   return (
     <section className="space-y-4">
-      <header>
-        <h2 className="text-xl font-semibold text-[#1a5c58]">
-          Planificador terapéutico · EM
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          Selecciona un objetivo de la ficha y adapta la sesión. Puedes
-          recuperar los borradores desde tu cuenta profesional.
-        </p>
+      <header className="flex items-center justify-between gap-3">
+        <h2 className="font-semibold text-lg">Planificador de terapia ocupacional</h2>
+        {!overview && <button className="rounded-full border px-4 py-2" onClick={()=>setOverview(true)}>← Plan general</button>}
       </header>
-      <nav className="flex gap-2" aria-label="Vista del planificador">
-        <button type="button" className="rounded border px-3 py-2" aria-pressed={overview} onClick={()=>setOverview(true)}>Plan general</button>
-        <button type="button" className="rounded border px-3 py-2" aria-pressed={!overview} onClick={()=>setOverview(false)}>Detalle de sesión</button>
-      </nav>
       {overview ? <div className="space-y-4">
-        <label className="block">Objetivo del plan<select className={field} value={focus} onChange={e=>setOverviewGoal(e.target.value)}>{goals.map(g=><option key={g.id} value={g.id}>{g.text}</option>)}</select></label>
-        <h3 className="font-semibold">Recorrido orientativo por sesiones</h3>
-        <p className="text-sm">Puedes dedicar varias visitas al mismo paso. Las fechas y el estado aparecen cuando guardas una sesión.</p>
-        <ol className="space-y-3">{stages.map(([title,summary],index)=>{
+        <div className="relative overflow-hidden rounded-2xl bg-[#163f40] text-white flex items-stretch">
+          <div className="p-5 md:p-8 flex-1"><p className="text-sm text-teal-100">Objetivo del plan</p><h3 className="mt-2 text-2xl font-semibold leading-tight">{goals.find(g=>g.id===focus)?.text || "Añade un objetivo a la ficha"}</h3>
+          {goals.length>1 && <details className="mt-4"><summary className="cursor-pointer text-sm underline">Cambiar objetivo</summary><select aria-label="Objetivo del plan" className="mt-2 max-w-full rounded bg-white p-2 text-black" value={focus} onChange={e=>setOverviewGoal(e.target.value)}>{goals.map(g=><option key={g.id} value={g.id}>{g.text}</option>)}</select></details>}</div>
+          {focus && <img alt="" className="w-24 md:w-40 object-cover" src={"/to-em/"+(activities.find(a=>a.id===suggestHomeActivities(goals.find(g=>g.id===focus)?.text??"","Todas",false)[0])?.image||"manos")+".jpg"}/>}
+        </div>
+        <h3 className="font-semibold text-lg">Recorrido por sesiones</h3>
+        <ol className="grid gap-3 md:grid-cols-2">{stages.map(([title,summary],index)=>{
           const rows=ordered.filter(r=>r.payload.stage===index+1);
-          return <li key={title} className="rounded-lg border p-4 space-y-2"><h4 className="font-semibold">Sesión {index+1} · {title}</h4><p>{summary}</p>
+          return <li key={title} className="rounded-xl border bg-card p-5 space-y-3"><span className="inline-block rounded-full bg-[#e6f3ef] text-[#21524b] px-3 py-1 text-sm font-semibold">Sesión {index+1}</span><h4 className="text-lg font-semibold">{title}</h4><p className="text-sm text-muted-foreground">{summary}</p>
           {rows.map(r=><button key={r.id} className="block underline text-sm" onClick={()=>load(r)}>{r.payload.date} · {r.payload.status} · {r.payload.minutes} min · Ver detalle</button>)}
-          <button disabled={!active.some(g=>g.id===focus)} className="rounded border px-3 py-1 text-sm" onClick={()=>startSession(focus,index+1)}>{rows.length?"Preparar otra visita para este paso":"Preparar sesión"}</button></li>
+          <button disabled={!active.some(g=>g.id===focus)} className="rounded-lg bg-[#205b53] text-white px-4 py-2 text-sm disabled:opacity-40" onClick={()=>startSession(focus,index+1)}>{rows.length?"Preparar otra visita para este paso":"Preparar sesión"}</button></li>
         })}</ol>
         {ordered.some(r=>!r.payload.stage) && <div><h3 className="font-semibold">Otras sesiones del objetivo</h3>{ordered.filter(r=>!r.payload.stage).map(r=><button className="block underline" key={r.id} onClick={()=>load(r)}>{r.payload.date} · {r.payload.status} · Ver detalle</button>)}</div>}
+        {goal && <button className="rounded border px-3 py-2" onClick={()=>setOverview(false)}>Volver a la sesión abierta</button>}
         {message && <p role="status">{message}</p>}
       </div> : <>
-      {stage && <h3 className="font-semibold">Sesión {stage} · {stages[stage-1]?.[0]}</h3>}
-      <div className="rounded-lg border p-4 space-y-2 print:hidden">
-        <h3 className="font-semibold">Sesiones guardadas</h3>
-        <p className="text-sm text-muted-foreground">
-          Recupera una sesión pendiente, ausente o modificada. No se avanza
-          automáticamente por fechas.
+      <header className="rounded-2xl bg-[#163f40] p-5 md:p-7 text-white"><p className="text-sm text-teal-100">{stage ? "Sesión "+stage : "Sesión individual"} · {mode==="centro"?"Centro":"Domicilio"} · {minutes} min</p><h3 className="text-2xl font-semibold mt-1">{stage ? stages[stage-1]?.[0] : "Preparar sesión"}</h3><p className="mt-2">{goals.find(g=>g.id===goal)?.text}</p></header>
+      <div className="rounded-xl border bg-card p-5 space-y-3">
+        <h3 className="font-semibold">Actividades de esta sesión</h3>
+        <p className="text-sm">
+          {active.find((g) => g.id === goal)?.text ||
+            "Objetivo pendiente de seleccionar"}
         </p>
-        <button
-          className="rounded border px-3 py-1 text-sm"
-          onClick={() => startSession(focus)}
-        >
-          Nueva sesión
-        </button>
-        {saved.map((row) => (
-          <button
-            key={row.id}
-            className="block w-full text-left border-t py-2 text-sm"
-            onClick={() => load(row)}
-          >
-            {row.payload.date} · {row.payload.status} ·{" "}
-            {goals.find((g) => g.id === row.payload.goal)?.text ||
-              "Objetivo archivado"}{" "}
-            {current === row.id ? "· abierta" : ""}
-          </button>
+        <p className="text-sm">
+          Preparación y revisión: {Math.min(overhead, minutes)} min. Práctica:{" "}
+          {each * picked.length} min. Pausas y ajuste:{" "}
+          {Math.max(
+            0,
+            minutes - Math.min(overhead, minutes) - each * picked.length,
+          )}{" "}
+          min.
+        </p>
+        {picked.map((a) => (
+          <div key={a.id} className="border-t pt-2 text-sm">
+            <img alt="" width={64} height={64} className="float-right rounded-lg ml-3" src={"/to-em/"+a.image+".jpg"}/><b>
+              {a.name} · hasta {each} min
+            </b>
+            <p>{a.how}</p>
+            <p>
+              {low || level === "Moderada"
+                ? a.easy
+                : "Versión habitual; progresar solo tras comprobar tolerancia. " +
+                  a.hard}
+            </p>
+            <p>Material: {a.material}</p>
+          </div>
         ))}
-      </div>
+        <p className="text-xs">
+          Dosificación orientativa, no validada. Interrumpir ante dolor, pérdida
+          de control o fatiga creciente. En casa, solo actividades comprobadas
+          como seguras; no sacrificar energía para las AVD.
+        </p>
+      <details className="rounded-lg border p-3"><summary className="cursor-pointer font-semibold">Ajustar sesión · fatiga {fat.toLowerCase()} · {level.toLowerCase()}</summary>
       <div className="rounded-lg border p-4 grid gap-3 md:grid-cols-2 print:hidden">
         <label className="text-sm">
           Fecha orientativa
@@ -354,7 +360,8 @@ export function TherapyPlanner({
           </select>
         </label>
       </div>
-      <aside className="rounded-lg border p-4 space-y-2">
+      </details>
+      <details className="rounded-lg border p-3"><summary className="cursor-pointer font-semibold">Consultar valoración y razonamiento clínico</summary><aside className="rounded-lg border p-4 space-y-2">
         <h3 className="font-semibold">Razonamiento clínico</h3>
         <p>
           Última valoración:{" "}
@@ -419,6 +426,7 @@ export function TherapyPlanner({
         Evitar calor excesivo si existe sensibilidad. Ante síntomas nuevos o
         empeoramiento persistente, consultar al equipo sanitario.
       </p>
+      </details>
       <button
         type="button"
         className="rounded border px-3 py-2"
@@ -436,9 +444,9 @@ export function TherapyPlanner({
           reset();
         }}
       >
-        Generar propuesta domiciliaria del área
+        Preparar programa para casa
       </button>
-      <div className="grid gap-3 md:grid-cols-2 print:hidden">
+      <details className="rounded-lg border p-3"><summary className="cursor-pointer font-semibold">Elegir otras actividades</summary><div className="mt-3 grid gap-3 md:grid-cols-2 print:hidden">
         {activities
           .filter((a) => area === "Todas" || a.area === area)
           .map((a) => (
@@ -481,42 +489,8 @@ export function TherapyPlanner({
             </article>
           ))}
       </div>
-      <div className="rounded-lg border p-4 space-y-3">
-        <h3 className="font-semibold">Propuesta editable · {minutes} min</h3>
-        <p className="text-sm">
-          {active.find((g) => g.id === goal)?.text ||
-            "Objetivo pendiente de seleccionar"}
-        </p>
-        <p className="text-sm">
-          Preparación y revisión: {Math.min(overhead, minutes)} min. Práctica:{" "}
-          {each * picked.length} min. Pausas y ajuste:{" "}
-          {Math.max(
-            0,
-            minutes - Math.min(overhead, minutes) - each * picked.length,
-          )}{" "}
-          min.
-        </p>
-        {picked.map((a) => (
-          <div key={a.id} className="border-t pt-2 text-sm">
-            <b>
-              {a.name} · hasta {each} min
-            </b>
-            <p>{a.how}</p>
-            <p>
-              {low || level === "Moderada"
-                ? a.easy
-                : "Versión habitual; progresar solo tras comprobar tolerancia. " +
-                  a.hard}
-            </p>
-            <p>Material: {a.material}</p>
-          </div>
-        ))}
-        <p className="text-xs">
-          Dosificación orientativa, no validada. Interrumpir ante dolor, pérdida
-          de control o fatiga creciente. En casa, solo actividades comprobadas
-          como seguras; no sacrificar energía para las AVD.
-        </p>
-        <label className="block text-sm print:hidden">
+      </details>
+        <details className="rounded-lg border p-3"><summary className="cursor-pointer font-semibold">Registrar resultado · {status}</summary><label className="block text-sm print:hidden">
           Estado de sesión
           <select
             className={field}
@@ -542,9 +516,9 @@ export function TherapyPlanner({
             onChange={(e) => setNotes(e.target.value)}
           />
         </label>
-        <div className="flex gap-2 flex-wrap print:hidden">
+        </details><div className="flex gap-2 flex-wrap print:hidden">
           <button
-            className="rounded border px-3 py-2 text-sm disabled:opacity-40"
+            className="rounded-lg bg-[#205b53] text-white px-4 py-2 text-sm disabled:opacity-40"
             disabled={busy || !goal || !date}
             onClick={() => save()}
           >
@@ -561,7 +535,7 @@ export function TherapyPlanner({
         <p role="status" className="text-sm print:hidden">
           {message}
         </p>
-        <label className="flex gap-2 text-sm print:hidden">
+        {mode==="casa" && <><label className="flex gap-2 text-sm print:hidden">
           <input
             type="checkbox"
             checked={review}
@@ -596,8 +570,34 @@ export function TherapyPlanner({
           }}
         >
           Descargar programa ilustrado (PDF)
-        </button>
+        </button></>}
       </div>
+      <details className="rounded-lg border p-3"><summary className="cursor-pointer">Historial de sesiones</summary>      <div className="rounded-lg border p-4 space-y-2 print:hidden">
+        <h3 className="font-semibold">Sesiones guardadas</h3>
+        <p className="text-sm text-muted-foreground">
+          Recupera una sesión pendiente, ausente o modificada. No se avanza
+          automáticamente por fechas.
+        </p>
+        <button
+          className="rounded border px-3 py-1 text-sm"
+          onClick={() => startSession(focus)}
+        >
+          Nueva sesión
+        </button>
+        {saved.map((row) => (
+          <button
+            key={row.id}
+            className="block w-full text-left border-t py-2 text-sm"
+            onClick={() => load(row)}
+          >
+            {row.payload.date} · {row.payload.status} ·{" "}
+            {goals.find((g) => g.id === row.payload.goal)?.text ||
+              "Objetivo archivado"}{" "}
+            {current === row.id ? "· abierta" : ""}
+          </button>
+        ))}
+      </div>
+</details>
       <p className="text-xs text-muted-foreground">
         Imágenes de materiales generadas para estas fichas. El programa
         domiciliario se prepara en el navegador.
