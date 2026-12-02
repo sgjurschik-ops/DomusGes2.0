@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 type Goal = { id: string; text: string; status: string };
-import { buttonComponents, activities, suggestHomeActivities } from "./therapy-activities";
+import { analysisForGoal } from "./occupational-analysis";
+import { activities, suggestHomeActivities } from "./therapy-activities";
 import { downloadHomeProgram } from "./therapy-program-pdf";
 type ContextItem = { date: string; label: string; goalIds?: string[] };
 const stages = [
@@ -136,8 +137,9 @@ export function TherapyPlanner({
   const active = goals.filter((g) => g.status === "En curso");
   const focus = overviewGoal || active[0]?.id || goals[0]?.id || "";
   const ordered = saved.filter(r=>r.payload.goal===focus).sort((a,b)=>a.payload.date.localeCompare(b.payload.date)||a.id.localeCompare(b.id));
-  const [components,setComponents]=useState<string[]>(["button-pinch"]);
-  const isButtonGoal=/\b(abroch|desabroch|bot[oó]n)/i.test(goals.find(g=>g.id===focus)?.text??"");
+  const [selectedByGoal,setSelectedByGoal]=useState<Record<string,string[]>>({});
+  const components=selectedByGoal[focus] ?? [];
+  const analysis=analysisForGoal(goals.find(g=>g.id===focus)?.text??"");
   const picked = chosen.flatMap(id=>activities.filter(a=>a.id===id));
   const low = fat === "Elevada" || performance === "Pierde precisión o ritmo";
   const overhead = mode === "centro" ? 10 : 2;
@@ -183,15 +185,18 @@ export function TherapyPlanner({
           {goals.length>1 && <details className="mt-4"><summary className="cursor-pointer text-sm underline">Cambiar objetivo</summary><select aria-label="Objetivo del plan" className="mt-2 max-w-full rounded bg-white p-2 text-black" value={focus} onChange={e=>setOverviewGoal(e.target.value)}>{goals.map(g=><option key={g.id} value={g.id}>{g.text}</option>)}</select></details>}</div>
           {focus && <img alt="" className="w-24 md:w-40 object-cover" src={"/to-em/"+(activities.find(a=>a.id===suggestHomeActivities(goals.find(g=>g.id===focus)?.text??"","Todas",false)[0])?.image||"manos")+".jpg"}/>}
         </div>
-        {isButtonGoal ? <section className="rounded-xl border bg-card p-5 space-y-4">
-          <h3 className="font-semibold text-lg">¿Qué dificulta el abrochado hoy?</h3>
-          <p>Prueba primero un botón habitual. Elige los componentes que quieras explorar en esta visita.</p>
-          <div className="grid gap-3 md:grid-cols-2">{buttonComponents.map(c=>{
+        {analysis ? <section className="rounded-xl border bg-card p-5 space-y-4">
+          <h3 className="font-semibold text-lg">Análisis de la actividad · {analysis.title}</h3>
+          <p>Observa la tarea habitual. Abre el paso que falla, cambia una condición y selecciona el ejercicio si encaja con lo observado.</p>
+          {analysis.steps.map(c=>{
             const activity=activities.find(a=>a.id===c.id)!;
-            return <label key={c.id} className="rounded-lg border p-3 cursor-pointer"><span className="flex items-center gap-2"><input type="checkbox" checked={components.includes(c.id)} onChange={()=>setComponents(old=>old.includes(c.id)?old.filter(id=>id!==c.id):[...old,c.id])}/><strong>{c.label}</strong></span><span className="block text-sm mt-1">{c.difficulty}</span><span className="block text-sm mt-2">{activity.name} · {activity.material}</span></label>
-          })}</div>
-          <p className="text-sm">Al terminar, repite el mismo botón. Compara los deslizamientos, la ayuda necesaria y la fatiga con el primer intento.</p>
-          <button disabled={!active.some(g=>g.id===focus)} className="rounded-lg bg-[#205b53] text-white px-4 py-2" onClick={()=>startSession(focus,undefined,["shirt-observe",...buttonComponents.filter(c=>components.includes(c.id)).map(c=>c.id),"shirt"])}>Preparar esta visita</button>
+            return <details key={focus+c.id} className="rounded-lg border p-3"><summary className="cursor-pointer"><strong>{c.step}</strong> · {c.demand}</summary>
+              <p className="mt-2"><b>Señal observable · </b>{c.sign}</p><p><b>Cómo contrastarlo · </b>{c.check}</p>
+              <p className="mt-2"><b>Práctica · </b>{activity.name}. {activity.how}</p><p><b>Material · </b>{activity.material}</p>
+              <label className="mt-2 flex gap-2"><input type="checkbox" checked={components.includes(c.id)} onChange={()=>setSelectedByGoal(old=>{const ids=old[focus]??[];return {...old,[focus]:ids.includes(c.id)?ids.filter(id=>id!==c.id):[...ids,c.id]}})}/>Incluir en esta visita</label></details>
+          })}
+          <p className="text-sm">Al terminar, repite el paso inicial en las mismas condiciones y registra qué ayuda, precisión y esfuerzo han cambiado.</p>
+          <button disabled={!active.some(g=>g.id===focus)} className="rounded-lg bg-[#205b53] text-white px-4 py-2" onClick={()=>startSession(focus,undefined,[...new Set([analysis.first,...analysis.steps.filter(c=>components.includes(c.id)).map(c=>c.id),analysis.last])])}>Preparar visita · {components.length} componentes seleccionados</button>
         </section> : <><h3 className="font-semibold text-lg">Fases de trabajo</h3>
         <p className="text-sm">Elige la fase que corresponda hoy. Puedes guardar varias visitas en la misma fase y volver a una anterior.</p>
         <ol className="grid gap-3 md:grid-cols-2">{stages.map(([title,summary],index)=>{
