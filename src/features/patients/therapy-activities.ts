@@ -215,35 +215,25 @@ export const activities = [
     avd: "Situar los brazos antes de una tarea.",
     image: "manos",
   },
+{"id": "wash-review", "name": "Revisar el aseo de una mañana", "area": "AVD", "material": "Paño suave", "image": "toalla", "how": "Recuerda el último lavado en casa. Reproduce el paso difícil y compara el esfuerzo y la ayuda con la primera visita.", "why": "Acordar qué mantener o modificar en la rutina real.", "easy": "Apoyar los antebrazos y practicar un solo paso.", "hard": "Retirar una ayuda si la persona mantiene el control.", "avd": "Aseo facial"},
+{"id": "wash-full", "name": "Completar el lavado con el apoyo elegido", "area": "AVD", "material": "Paño suave", "image": "toalla", "how": "Prepara el paño y lávate la cara en tu postura habitual con el apoyo ensayado. Decide dónde hacer una pausa.", "why": "Comprobar si la adaptación ayuda durante la secuencia completa.", "easy": "Apoyar los antebrazos y practicar un solo paso.", "hard": "Retirar una ayuda si la persona mantiene el control.", "avd": "Aseo facial"},
+{"id": "wash-observe", "name": "Observar un pase del paño", "area": "AVD", "material": "Paño suave", "image": "toalla", "how": "Sentado como en casa, toma el paño y llévalo a una mejilla. Observad si cuesta sujetarlo, acercarlo o mantener el brazo elevado.", "why": "Identificar qué paso del lavado requiere apoyo.", "easy": "Apoyar los antebrazos y practicar un solo paso.", "hard": "Retirar una ayuda si la persona mantiene el control.", "avd": "Aseo facial"},
+{"id": "shirt-review", "name": "Revisar el vestido de una mañana", "area": "AVD", "material": "Camisa habitual", "image": "camisa", "how": "Cuenta cómo te fue al vestirte en casa. Reproduce el botón que más costó y compara la ayuda y las pausas con la primera visita.", "why": "Decidir qué estrategia conservar y si hace falta otra visita.", "easy": "Apoyar los antebrazos y practicar un solo paso.", "hard": "Retirar una ayuda si la persona mantiene el control.", "avd": "Vestido"},
+{"id": "shirt-worn", "name": "Abrochar con la camisa puesta", "area": "AVD", "material": "Camisa habitual", "image": "camisa", "how": "Con la camisa puesta, localiza un ojal, estabiliza la tela y pasa el botón. Prueba la estrategia que te sirvió en la mesa.", "why": "Comprobar si la estrategia sigue funcionando cuando cambia la posición de las manos.", "easy": "Apoyar los antebrazos y practicar un solo paso.", "hard": "Retirar una ayuda si la persona mantiene el control.", "avd": "Vestido"},
+{"id": "shirt-observe", "name": "Probar un botón como en casa", "area": "AVD", "material": "Camisa habitual", "image": "camisa", "how": "Con tu camisa habitual, intenta abrochar un botón como lo harías al vestirte. Observad juntos si cuesta localizar el ojal, sujetarlo o pasar el botón.", "why": "Elegir el paso concreto que se trabajará en la próxima visita.", "easy": "Apoyar los antebrazos y practicar un solo paso.", "hard": "Retirar una ayuda si la persona mantiene el control.", "avd": "Vestido"},
 ];
 export type Activity = (typeof activities)[number];
 
 const occupationWords: Record<string, RegExp> = {
-  shirt: /bot[oó]n|abroch|camisa/i,
-  sleeve: /manga|vestir|camisa/i,
-  socks: /calcet[ií]n|ropa/i,
-  wash: /cara|aseo|lavar/i,
-  fold: /toalla|doblar|ropa/i,
-  jar: /envase|bote|abrir/i,
-  orient: /asa|taza|beber/i,
-  cup: /taza|mesa|bebida/i,
-  cards: /tarjeta|documento/i,
-  edge: /carta|jugar/i,
-  textures: /tejido|tacto/i,
+ shirt: /\b(abroch|desabroch|bot[oó]n|camisa)/i, sleeve:/\bmanga/i, socks:/\bcalcet/i,
+ wash:/\b(cara|facial|aseo)/i, fold:/\b(dobl|toalla)/i, jar:/\b(envase|bote|tarro)/i,
+ orient:/\b(asa|taza|beber)\b/i, cup:/\b(taza|bebida)\b/i,
+ cards:/\b(tarjeta|documento)/i, edge:/\b(carta|baraja)/i, textures:/\b(tejido|tacto)/i,
 };
-export function suggestHomeActivities(
-  goal: string,
-  area: string,
-  reduced: boolean,
-) {
-  const candidates = activities.filter(
-    (a) => area === "Todas" || a.area === area,
-  );
-  function priority(a: Activity) {
-    return occupationWords[a.id]?.test(goal) ? 2 : a.area === "AVD" ? 1 : 0;
-  }
-  return candidates
-    .sort((a, b) => priority(b) - priority(a))
-    .slice(0, reduced ? 1 : 2)
-    .map((a) => a.id);
+export function suggestHomeActivities(goal:string,area:string,reduced:boolean,stage=2){
+ const sequence = /\b(abroch|desabroch|bot[oó]n|camisa)/i.test(goal) ? ["shirt-observe","shirt","shirt-worn","shirt-review"] :
+ /\b(cara|facial)/i.test(goal) ? ["wash-observe","wash","wash-full","wash-review"] : [];
+ const id=sequence[stage-1];
+ if(id){const task=activities.find(a=>a.id===id);return task && (area==="Todas" || task.area===area) ? [id] : []}
+ return activities.filter(a=>(area==="Todas" || a.area===area) && occupationWords[a.id]?.test(goal)).slice(0,reduced?1:2).map(a=>a.id);
 }

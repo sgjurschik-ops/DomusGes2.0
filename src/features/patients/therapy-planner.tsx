@@ -163,7 +163,7 @@ export function TherapyPlanner({
             setCurrent(null);
             setStatus("Pendiente");
             setNotes("");
-            setChosen(suggestHomeActivities(goals.find(g=>g.id===target)?.text ?? "", "Todas", false));
+            setChosen(suggestHomeActivities(goals.find(g=>g.id===target)?.text ?? "", "Todas", false,step));
             setReview(false);
             setGoal(target);
             setMessage("");
@@ -181,39 +181,29 @@ export function TherapyPlanner({
           {goals.length>1 && <details className="mt-4"><summary className="cursor-pointer text-sm underline">Cambiar objetivo</summary><select aria-label="Objetivo del plan" className="mt-2 max-w-full rounded bg-white p-2 text-black" value={focus} onChange={e=>setOverviewGoal(e.target.value)}>{goals.map(g=><option key={g.id} value={g.id}>{g.text}</option>)}</select></details>}</div>
           {focus && <img alt="" className="w-24 md:w-40 object-cover" src={"/to-em/"+(activities.find(a=>a.id===suggestHomeActivities(goals.find(g=>g.id===focus)?.text??"","Todas",false)[0])?.image||"manos")+".jpg"}/>}
         </div>
-        <h3 className="font-semibold text-lg">Recorrido por sesiones</h3>
+        <h3 className="font-semibold text-lg">Fases de trabajo</h3>
+        <p className="text-sm">Elige la fase que corresponda hoy. Puedes guardar varias visitas en la misma fase y volver a una anterior.</p>
         <ol className="grid gap-3 md:grid-cols-2">{stages.map(([title,summary],index)=>{
           const rows=ordered.filter(r=>r.payload.stage===index+1);
-          return <li key={title} className="rounded-xl border bg-card p-5 space-y-3"><span className="inline-block rounded-full bg-[#e6f3ef] text-[#21524b] px-3 py-1 text-sm font-semibold">Sesión {index+1}</span><h4 className="text-lg font-semibold">{title}</h4><p className="text-sm text-muted-foreground">{summary}</p>
+          return <li key={title} className="rounded-xl border bg-card p-5 space-y-3"><span className="inline-block rounded-full bg-[#e6f3ef] text-[#21524b] px-3 py-1 text-sm font-semibold">Fase {index+1}</span><h4 className="text-lg font-semibold">{title}</h4><p className="text-sm text-muted-foreground">{summary}</p>
+          <p className="text-sm"><b>Ejercicio propuesto · </b>{activities.find(a=>a.id===suggestHomeActivities(goals.find(g=>g.id===focus)?.text??"","Todas",false,index+1)[0])?.name || "Elegir con la persona en sesión"}</p>
           {rows.map(r=><button key={r.id} className="block underline text-sm" onClick={()=>load(r)}>{r.payload.date} · {r.payload.status} · {r.payload.minutes} min · Ver detalle</button>)}
           <button disabled={!active.some(g=>g.id===focus)} className="rounded-lg bg-[#205b53] text-white px-4 py-2 text-sm disabled:opacity-40" onClick={()=>startSession(focus,index+1)}>{rows.length?"Preparar otra visita para este paso":"Preparar sesión"}</button></li>
         })}</ol>
-        {ordered.some(r=>!r.payload.stage) && <div><h3 className="font-semibold">Otras sesiones del objetivo</h3>{ordered.filter(r=>!r.payload.stage).map(r=><button className="block underline" key={r.id} onClick={()=>load(r)}>{r.payload.date} · {r.payload.status} · Ver detalle</button>)}</div>}
+        {ordered.length>0 && <div className="rounded-xl border p-4"><h3 className="font-semibold">Visitas de este objetivo</h3>{ordered.map((r,i)=><button className="block text-left underline py-2" key={r.id} onClick={()=>load(r)}>Visita {i+1} · {r.payload.date} · {r.payload.stage ? "Fase "+r.payload.stage+" · " : ""}{r.payload.status}</button>)}</div>}
         {goal && <button className="rounded border px-3 py-2" onClick={()=>setOverview(false)}>Volver a la sesión abierta</button>}
         {message && <p role="status">{message}</p>}
       </div> : <>
-      <header className="rounded-2xl bg-[#163f40] p-5 md:p-7 text-white"><p className="text-sm text-teal-100">{stage ? "Sesión "+stage : "Sesión individual"} · {mode==="centro"?"Centro":"Domicilio"} · {minutes} min</p><h3 className="text-2xl font-semibold mt-1">{stage ? stages[stage-1]?.[0] : "Preparar sesión"}</h3><p className="mt-2">{goals.find(g=>g.id===goal)?.text}</p></header>
+      <header className="rounded-2xl bg-[#163f40] p-5 md:p-7 text-white"><p className="text-sm text-teal-100">{stage ? "Fase "+stage : "Sesión individual"} · {mode==="centro"?"Centro":"Domicilio"} · {minutes} min</p><h3 className="text-2xl font-semibold mt-1">{stage ? stages[stage-1]?.[0] : "Preparar sesión"}</h3><p className="mt-2">{goals.find(g=>g.id===goal)?.text}</p></header>
       <div className="rounded-xl border bg-card p-5 space-y-3">
-        <h3 className="font-semibold">Actividades de esta sesión</h3>
-        <p className="text-sm">
-          {active.find((g) => g.id === goal)?.text ||
-            "Objetivo pendiente de seleccionar"}
-        </p>
-        <p className="text-sm">
-          Preparación y revisión: {Math.min(overhead, minutes)} min. Práctica:{" "}
-          {each * picked.length} min. Pausas y ajuste:{" "}
-          {Math.max(
-            0,
-            minutes - Math.min(overhead, minutes) - each * picked.length,
-          )}{" "}
-          min.
-        </p>
+        <h3 className="font-semibold">Qué vamos a practicar</h3>
+        {!picked.length && <p>Selecciona en «Elegir otras actividades» un ejercicio que trabaje el paso difícil de este objetivo.</p>}
         {picked.map((a) => (
           <div key={a.id} className="border-t pt-2 text-sm">
             <img alt="" width={64} height={64} className="float-right rounded-lg ml-3" src={"/to-em/"+a.image+".jpg"}/><b>
-              {a.name} · hasta {each} min
+              {a.name}
             </b>
-            <p>{a.how}</p>
+            <p><b>Cómo hacerlo · </b>{a.how}</p><p><b>Para qué · </b>{a.why}</p>
             <p>
               {low || level === "Moderada"
                 ? a.easy
@@ -246,6 +236,7 @@ export function TherapyPlanner({
             value={goal}
             onChange={(e) => {
               setGoal(e.target.value);
+              setChosen(suggestHomeActivities(goals.find(g=>g.id===e.target.value)?.text??"",area,low,stage));
               reset();
             }}
           >
@@ -436,7 +427,7 @@ export function TherapyPlanner({
             suggestHomeActivities(
               active.find((g) => g.id === goal)?.text ?? "",
               area,
-              low,
+              low,stage,
             ),
           );
           setMinutes(10);
