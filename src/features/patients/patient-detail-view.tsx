@@ -919,7 +919,7 @@ export function PatientDetailView() {
 </TabsContent>}
 
 {/* Incidencias de esta persona */}
-{!isAdmin && isTO && !!me && patient.therapistIds.includes(me.id) && <TabsContent value="therapy-planner" className="mt-3"><TherapyPlanner key={patient.id} goals={patientGoals} /></TabsContent>}
+{!isAdmin && isTO && !!me && patient.therapistIds.includes(me.id) && <TabsContent value="therapy-planner" className="mt-3"><TherapyPlanner key={patient.id} patientId={patient.id} goals={patientGoals} /></TabsContent>}
 {!isAdmin && <TabsContent value="incidents" className="mt-3">
   <IncidentsList patientId={patient.id} patientName={patient.fullName} />
 </TabsContent>}
