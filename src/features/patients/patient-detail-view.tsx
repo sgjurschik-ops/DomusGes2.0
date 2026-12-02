@@ -919,7 +919,7 @@ export function PatientDetailView() {
 </TabsContent>}
 
 {/* Incidencias de esta persona */}
-{!isAdmin && isTO && !!me && patient.therapistIds.includes(me.id) && <TabsContent value="therapy-planner" className="mt-3"><TherapyPlanner key={patient.id} patientId={patient.id} goals={patientGoals} /></TabsContent>}
+{!isAdmin && isTO && !!me && patient.therapistIds.includes(me.id) && <TabsContent value="therapy-planner" className="mt-3"><TherapyPlanner key={patient.id} patientId={patient.id} goals={patientGoals} evaluations={(evaluations ?? []).map(e=>({date:formatDate(e.date),label:[e.profession,e.kind,htmlToText(e.generalData).slice(0,320)].filter(Boolean).join(" · ")}))} visits={(visits ?? []).map(v=>({date:formatDate(v.date),label:[v.title || "Seguimiento",htmlToText(v.notes).slice(0,320)].filter(Boolean).join(" · "),goalIds:v.goalIds ?? []}))} /></TabsContent>}
 {!isAdmin && <TabsContent value="incidents" className="mt-3">
   <IncidentsList patientId={patient.id} patientName={patient.fullName} />
 </TabsContent>}

@@ -1,52 +1,570 @@
 "use client";
 import { useEffect, useState } from "react";
-type Goal={id:string;text:string;status:string};
-const activities=[
-{ id:"opening",area:"Movilidad",name:"Apertura activa de dedos",material:"Mesa o cojín",how:"Apoya el antebrazo en una posición cómoda. Abre y relaja los dedos dentro del recorrido disponible, sin forzar.",easy:"Menor recorrido y apoyo completo.",hard:"Mantener la apertura durante un pequeño desplazamiento.",why:"Explorar el control selectivo de los dedos para facilitar la liberación de objetos.",avd:"Aseo y vestido."},
-{id:"slide",area:"Movilidad",name:"Deslizar una toalla",material:"Toalla y mesa",how:"Sentado, desliza la toalla con ambas manos hacia delante y vuelve. Mantén los hombros cómodos.",easy:"Recorrido corto y antebrazos apoyados.",hard:"Variar la dirección sin perder control.",why:"Practicar el desplazamiento del brazo con menor demanda antigravitatoria.",avd:"Limpiar una superficie."},
-{id:"caps",area:"Destreza",name:"Trasladar tapones",material:"Tapones grandes y recipiente",how:"Coge un tapón y suéltalo en un recipiente cercano. No compitas contra el reloj.",easy:"Objetos grandes y apoyo del antebrazo.",hard:"Variar tamaño u orientación.",why:"Entrenar alcance, prensión y liberación.",avd:"Manipular envases."},
-{id:"cards",area:"Destreza",name:"Girar tarjetas",material:"Cartas o cartón",how:"Gira una tarjeta sobre la mesa usando la mano afectada.",easy:"Cartón grueso cerca del borde.",hard:"Cartas finas y distintas orientaciones.",why:"Practicar coordinación de pulgar, dedos y muñeca.",avd:"Manejo de documentos."},
-{id:"textures",area:"Sensibilidad",name:"Explorar tejidos",material:"Toalla y algodón",how:"Toca tejidos suaves y describe sus diferencias. Comprueba visualmente la piel.",easy:"Texturas contrastadas con visión.",hard:"Comparar texturas similares si es seguro.",why:"Explorar discriminación táctil y atención hacia la mano.",avd:"Manejo de ropa."},
-{id:"fold",area:"AVD",name:"Doblar una toalla",material:"Toalla pequeña",how:"Dobla una toalla sentado, intentando que ambas manos participen.",easy:"La mano afectada estabiliza con apoyo.",hard:"Alinear los bordes activamente.",why:"Integrar ambas manos en una tarea con propósito.",avd:"Tareas domésticas."},
-{id:"wash",area:"AVD",name:"Aseo facial bilateral",material:"Paño suave húmedo",how:"Sentado de forma estable, acerca el paño a la cara con ambas manos si resulta seguro.",easy:"Apoyo de codos y ayuda de la otra mano.",hard:"Reducir apoyo si conserva control.",why:"Practicar directamente una ocupación significativa.",avd:"Lavado de cara."},
-{id:"jar",area:"AVD",name:"Abrir envases",material:"Envases de plástico vacíos",how:"Sujeta un envase y gira su tapa previamente aflojada.",easy:"Envase grande, apoyo en mesa.",hard:"Variar cierres con resistencia tolerable.",why:"Entrenar estabilización y coordinación bilateral.",avd:"Aseo y alimentación."}
-];
-export function TherapyPlanner({goals,patientId}:{goals:Goal[];patientId:string}){
- const [goal,setGoal]=useState("");const [area,setArea]=useState("Todas");const [level,setLevel]=useState("Moderada");const [fat,setFat]=useState("Habitual");const [mode,setMode]=useState("centro");const [minutes,setMinutes]=useState(45);const [chosen,setChosen]=useState<string[]>([]);const [status,setStatus]=useState("Pendiente");const [review,setReview]=useState(false);const [notes,setNotes]=useState("");
- const [date,setDate]=useState(()=>new Date().toLocaleDateString("sv-SE",{timeZone:"Europe/Madrid"}));
- type Draft={goal:string;area:string;level:string;fat:string;mode:string;minutes:number;chosen:string[];status:string;notes:string;date:string};
- type Saved={id:string;payload:Draft;updatedAt:string};
- const [saved,setSaved]=useState<Saved[]>([]);const [current,setCurrent]=useState<string|null>(null);const [message,setMessage]=useState("");const [busy,setBusy]=useState(false);
- const endpoint="/api/patients/"+encodeURIComponent(patientId)+"/therapy-plans";
- useEffect(()=>{let alive=true;fetch(endpoint).then(r=>{if(!r.ok)throw Error();return r.json()}).then(v=>{if(alive)setSaved(v)}).catch(()=>{if(alive)setMessage("No se pudieron cargar las sesiones guardadas.")});return()=>{alive=false}},[endpoint]);
- function load(row:Saved){const d=row.payload;setCurrent(row.id);setGoal(d.goal);setArea(d.area);setLevel(d.level);setFat(d.fat);setMode(d.mode);setMinutes(d.minutes);setChosen(d.chosen);setStatus(d.status);setNotes(d.notes);setDate(d.date);setReview(false);setMessage("");}
- async function save(copy=false){setBusy(true);setMessage("");try{const r=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:copy?null:current,payload:{goal,area,level,fat,mode,minutes,chosen,status:copy?"Pendiente":status,notes:copy?"":notes,date}})});if(!r.ok)throw Error();const row:Saved=await r.json();setSaved(old=>[row,...old.filter(x=>x.id!==row.id)]);setCurrent(row.id);if(copy)load(row);setMessage("Guardado correctamente.");}catch{setMessage("No se ha guardado. Revisa la conexión y los permisos.");}finally{setBusy(false)}}
- const active=goals.filter(g=>g.status==="En curso");
- const picked=activities.filter(a=>chosen.includes(a.id));
- const low=fat==="Elevada";const overhead=mode==="centro"?10:2;
- const budget=Math.max(0,minutes-overhead);const work=low?Math.floor(budget/2):Math.floor(budget*0.75);const each=picked.length?Math.floor(work/picked.length):0;
- const field="rounded-md border bg-background p-2 text-sm w-full";
- function reset(){setReview(false);setStatus("Pendiente");}
- return <section className="space-y-4">
- <header><h2 className="text-xl font-semibold text-[#1a5c58]">Planificador terapéutico · EM</h2><p className="text-sm text-muted-foreground">Prototipo de apoyo clínico. Selección manual, no IA ni prescripción automática. Las propuestas se guardan de forma privada, separadas de los seguimientos.</p></header>
- <div className="rounded-lg border p-4 space-y-2 print:hidden"><h3 className="font-semibold">Sesiones guardadas</h3><p className="text-sm text-muted-foreground">Recupera una sesión pendiente, ausente o modificada. No se avanza automáticamente por fechas.</p><button className="rounded border px-3 py-1 text-sm" onClick={()=>{setCurrent(null);setStatus("Pendiente");setNotes("");setChosen([]);setReview(false);setGoal("");setMessage("")}}>Nueva sesión</button>{saved.map(row=><button key={row.id} className="block w-full text-left border-t py-2 text-sm" onClick={()=>load(row)}>{row.payload.date} · {row.payload.status} · {goals.find(g=>g.id===row.payload.goal)?.text||"Objetivo archivado"} {current===row.id?"· abierta":""}</button>)}</div>
- <div className="rounded-lg border p-4 grid gap-3 md:grid-cols-2 print:hidden"><label className="text-sm">Fecha orientativa<input type="date" className={field} value={date} onChange={e=>setDate(e.target.value)}/></label>
- <label className="text-sm">Objetivo activo<select className={field} value={goal} onChange={e=>{setGoal(e.target.value);reset()}}><option value="">Seleccionar objetivo</option>{active.map(g=><option key={g.id} value={g.id}>{g.text}</option>)}</select></label>
- <label className="text-sm">Contexto<select className={field} value={mode} onChange={e=>{setMode(e.target.value);setMinutes(e.target.value==="centro"?45:10);reset()}}><option value="centro">Sesión presencial</option><option value="casa">Domicilio</option></select></label>
- <label className="text-sm">Afectación funcional<select className={field} value={level} onChange={e=>{setLevel(e.target.value);reset()}}><option>Leve</option><option>Moderada</option></select></label>
- <label className="text-sm">Fatiga respecto al estado habitual<select className={field} value={fat} onChange={e=>{setFat(e.target.value);reset()}}><option>Habitual</option><option>Elevada</option><option>Baja</option></select></label>
- <label className="text-sm">Tiempo total (min)<input type="number" min={5} max={60} className={field} value={minutes} onChange={e=>{setMinutes(Math.max(5,Math.min(60,Number(e.target.value))));reset()}} /></label>
- <label className="text-sm">Área de trabajo<select className={field} value={area} onChange={e=>setArea(e.target.value)}>{["Todas","Movilidad","Destreza","Sensibilidad","AVD"].map(x=><option key={x}>{x}</option>)}</select></label>
- </div>
- <p className="rounded-md bg-muted p-3 text-sm">Priorizar la ocupación elegida. {low?"Reducir demanda y reservar más tiempo de descanso; considerar sustituir la práctica si no se tolera.":"Distribuir la práctica y observar pérdida de calidad motora."} Evitar calor excesivo si existe sensibilidad. Ante síntomas nuevos o empeoramiento persistente, consultar al equipo sanitario.</p>
- <div className="grid gap-3 md:grid-cols-2 print:hidden">{activities.filter(a=>area==="Todas"||a.area===area).map(a=><article key={a.id} className="rounded-lg border p-4 space-y-2"><p className="text-xs text-muted-foreground">{a.area} · {a.material}</p><h3 className="font-semibold">{a.name}</h3><p className="text-sm">{a.how}</p><p className="text-sm"><b>Por qué:</b> {a.why}</p><p className="text-sm"><b>Facilitar:</b> {a.easy}</p><p className="text-sm"><b>Progresar:</b> {a.hard}</p><p className="text-xs">Transferencia: {a.avd}</p><button className="rounded border px-3 py-1 text-sm" onClick={()=>{setChosen(old=>old.includes(a.id)?old.filter(x=>x!==a.id):[...old,a.id]);reset()}}>{chosen.includes(a.id)?"Quitar":"Añadir a sesión"}</button></article>)}</div>
- <div className="rounded-lg border p-4 space-y-3"><h3 className="font-semibold">Propuesta editable · {minutes} min</h3><p className="text-sm">{active.find(g=>g.id===goal)?.text||"Objetivo pendiente de seleccionar"}</p><p className="text-sm">Preparación y revisión: {Math.min(overhead,minutes)} min. Práctica: {each*picked.length} min. Pausas y ajuste: {Math.max(0,minutes-Math.min(overhead,minutes)-each*picked.length)} min.</p>
- {picked.map(a=><div key={a.id} className="border-t pt-2 text-sm"><b>{a.name} · hasta {each} min</b><p>{a.how}</p><p>{low||level==="Moderada"?a.easy:"Versión habitual; progresar solo tras comprobar tolerancia. "+a.hard}</p><p>Material: {a.material}</p></div>)}
- <p className="text-xs">Dosificación orientativa, no validada. Interrumpir ante dolor, pérdida de control o fatiga creciente. En casa, solo actividades comprobadas como seguras; no sacrificar energía para las AVD.</p>
- <label className="block text-sm print:hidden">Estado de sesión<select className={field} value={status} onChange={e=>setStatus(e.target.value)}>{["Pendiente","Realizada","Parcial","Modificada","Ausencia"].map(x=><option key={x}>{x}</option>)}</select></label>
- <label className="block text-sm print:hidden">Observaciones (borrador)<textarea className={field} value={notes} onChange={e=>setNotes(e.target.value)} /></label>
- <div className="flex gap-2 flex-wrap print:hidden"><button className="rounded border px-3 py-2 text-sm disabled:opacity-40" disabled={busy||!goal||!date} onClick={()=>save()}>Guardar sesión</button><button className="rounded border px-3 py-2 text-sm disabled:opacity-40" disabled={busy||!goal||!date} onClick={()=>save(true)}>Duplicar como pendiente</button></div><p role="status" className="text-sm print:hidden">{message}</p>
- <label className="flex gap-2 text-sm print:hidden"><input type="checkbox" checked={review} onChange={e=>setReview(e.target.checked)}/>He revisado la seguridad, relevancia y dosificación de esta propuesta.</label>
- <button className="rounded bg-[#1a5c58] text-white px-4 py-2 disabled:opacity-40 print:hidden" disabled={!review||!goal||!picked.length||each<1} onClick={()=>{const lines=["Programa terapéutico · "+minutes+" min","Objetivo: "+(active.find(g=>g.id===goal)?.text||""),...picked.map(a=>a.name+" ("+each+" min): "+a.how+" "+(low||level==="Moderada"?a.easy:a.hard)+" Material: "+a.material),"Descansar antes de agotarse. Interrumpir si empeoran los síntomas."];const blob=new Blob([lines.join("\n\n")],{type:"text/plain;charset=utf-8"});const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download="programa-TO.txt";link.click();URL.revokeObjectURL(url)}}>Exportar instrucciones (texto)</button>
- </div><p className="text-xs text-muted-foreground">Fichas iniciales de elaboración clínica pendientes de validación documental específica. Referencia general: NICE NG220, manejo de EM. No se envían datos a servicios externos.</p></section>
+type Goal = { id: string; text: string; status: string };
+import { activities, suggestHomeActivities } from "./therapy-activities";
+import { downloadHomeProgram } from "./therapy-program-pdf";
+type ContextItem = { date: string; label: string; goalIds?: string[] };
+export function TherapyPlanner({
+  goals,
+  patientId,
+  evaluations = [],
+  visits = [],
+}: {
+  goals: Goal[];
+  patientId: string;
+  evaluations?: ContextItem[];
+  visits?: ContextItem[];
+}) {
+  const [goal, setGoal] = useState("");
+  const [area, setArea] = useState("Todas");
+  const [level, setLevel] = useState("Moderada");
+  const [fat, setFat] = useState("Habitual");
+  const [mode, setMode] = useState("centro");
+  const [minutes, setMinutes] = useState(45);
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [status, setStatus] = useState("Pendiente");
+  const [review, setReview] = useState(false);
+  const [notes, setNotes] = useState("");
+  const [performance, setPerformance] = useState("Sin observar");
+  const [date, setDate] = useState(() =>
+    new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" }),
+  );
+  type Draft = {
+    performance?: string;
+    goal: string;
+    area: string;
+    level: string;
+    fat: string;
+    mode: string;
+    minutes: number;
+    chosen: string[];
+    status: string;
+    notes: string;
+    date: string;
+  };
+  type Saved = { id: string; payload: Draft; updatedAt: string };
+  const [saved, setSaved] = useState<Saved[]>([]);
+  const [current, setCurrent] = useState<string | null>(null);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const endpoint =
+    "/api/patients/" + encodeURIComponent(patientId) + "/therapy-plans";
+  useEffect(() => {
+    let alive = true;
+    fetch(endpoint)
+      .then((r) => {
+        if (!r.ok) throw Error();
+        return r.json();
+      })
+      .then((v) => {
+        if (alive) setSaved(v);
+      })
+      .catch(() => {
+        if (alive) setMessage("No se pudieron cargar las sesiones guardadas.");
+      });
+    return () => {
+      alive = false;
+    };
+  }, [endpoint]);
+  function load(row: Saved) {
+    const d = row.payload;
+    setPerformance(d.performance ?? "Sin observar");
+    setCurrent(row.id);
+    setGoal(d.goal);
+    setArea(d.area);
+    setLevel(d.level);
+    setFat(d.fat);
+    setMode(d.mode);
+    setMinutes(d.minutes);
+    setChosen(d.chosen);
+    setStatus(d.status);
+    setNotes(d.notes);
+    setDate(d.date);
+    setReview(false);
+    setMessage("");
+  }
+  async function save(copy = false) {
+    setBusy(true);
+    setMessage("");
+    try {
+      const r = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: copy ? null : current,
+          payload: {
+            performance: copy ? "Sin observar" : performance,
+            goal,
+            area,
+            level,
+            fat,
+            mode,
+            minutes,
+            chosen,
+            status: copy ? "Pendiente" : status,
+            notes: copy ? "" : notes,
+            date,
+          },
+        }),
+      });
+      if (!r.ok) throw Error();
+      const row: Saved = await r.json();
+      setSaved((old) => [row, ...old.filter((x) => x.id !== row.id)]);
+      setCurrent(row.id);
+      if (copy) load(row);
+      setMessage("Guardado correctamente.");
+    } catch {
+      setMessage("No se ha guardado. Revisa la conexión y los permisos.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  const active = goals.filter((g) => g.status === "En curso");
+  const picked = activities.filter((a) => chosen.includes(a.id));
+  const low = fat === "Elevada" || performance === "Pierde precisión o ritmo";
+  const overhead = mode === "centro" ? 10 : 2;
+  const budget = Math.max(0, minutes - overhead);
+  const work = low ? Math.floor(budget / 2) : Math.floor(budget * 0.75);
+  const each = picked.length ? Math.floor(work / picked.length) : 0;
+  const field = "rounded-md border bg-background p-2 text-sm w-full";
+  function reset() {
+    setReview(false);
+    setStatus("Pendiente");
+  }
+  return (
+    <section className="space-y-4">
+      <header>
+        <h2 className="text-xl font-semibold text-[#1a5c58]">
+          Planificador terapéutico · EM
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Selecciona un objetivo de la ficha y adapta la sesión. Puedes
+          recuperar los borradores desde tu cuenta profesional.
+        </p>
+      </header>
+      <div className="rounded-lg border p-4 space-y-2 print:hidden">
+        <h3 className="font-semibold">Sesiones guardadas</h3>
+        <p className="text-sm text-muted-foreground">
+          Recupera una sesión pendiente, ausente o modificada. No se avanza
+          automáticamente por fechas.
+        </p>
+        <button
+          className="rounded border px-3 py-1 text-sm"
+          onClick={() => {
+            setDate(
+              new Date().toLocaleDateString("sv-SE", {
+                timeZone: "Europe/Madrid",
+              }),
+            );
+            setMinutes(45);
+            setMode("centro");
+            setFat("Habitual");
+            setPerformance("Sin observar");
+            setArea("Todas");
+            setLevel("Moderada");
+            setCurrent(null);
+            setStatus("Pendiente");
+            setNotes("");
+            setChosen([]);
+            setReview(false);
+            setGoal("");
+            setMessage("");
+          }}
+        >
+          Nueva sesión
+        </button>
+        {saved.map((row) => (
+          <button
+            key={row.id}
+            className="block w-full text-left border-t py-2 text-sm"
+            onClick={() => load(row)}
+          >
+            {row.payload.date} · {row.payload.status} ·{" "}
+            {goals.find((g) => g.id === row.payload.goal)?.text ||
+              "Objetivo archivado"}{" "}
+            {current === row.id ? "· abierta" : ""}
+          </button>
+        ))}
+      </div>
+      <div className="rounded-lg border p-4 grid gap-3 md:grid-cols-2 print:hidden">
+        <label className="text-sm">
+          Fecha orientativa
+          <input
+            type="date"
+            className={field}
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+          />
+        </label>
+        <label className="text-sm">
+          Objetivo activo
+          <select
+            className={field}
+            value={goal}
+            onChange={(e) => {
+              setGoal(e.target.value);
+              reset();
+            }}
+          >
+            <option value="">Seleccionar objetivo</option>
+            {goal && !active.some((g) => g.id === goal) && (
+              <option value={goal}>
+                {goals.find((g) => g.id === goal)?.text || "Objetivo archivado"}{" "}
+                · archivado
+              </option>
+            )}
+            {active.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.text}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm">
+          Contexto
+          <select
+            className={field}
+            value={mode}
+            onChange={(e) => {
+              setMode(e.target.value);
+              setMinutes(e.target.value === "centro" ? 45 : 10);
+              reset();
+            }}
+          >
+            <option value="centro">Sesión presencial</option>
+            <option value="casa">Domicilio</option>
+          </select>
+        </label>
+        <label className="text-sm">
+          Afectación funcional
+          <select
+            className={field}
+            value={level}
+            onChange={(e) => {
+              setLevel(e.target.value);
+              reset();
+            }}
+          >
+            <option>Leve</option>
+            <option>Moderada</option>
+          </select>
+        </label>
+        <label className="text-sm">
+          Fatiga respecto al estado habitual
+          <select
+            className={field}
+            value={fat}
+            onChange={(e) => {
+              setFat(e.target.value);
+              reset();
+            }}
+          >
+            <option>Habitual</option>
+            <option>Elevada</option>
+            <option>Baja</option>
+          </select>
+        </label>
+        <label className="text-sm">
+          Fatigabilidad durante la tarea
+          <select
+            className={field}
+            value={performance}
+            onChange={(e) => {
+              setPerformance(e.target.value);
+              reset();
+            }}
+          >
+            {[
+              "Sin observar",
+              "Mantiene el rendimiento",
+              "Pierde precisión o ritmo",
+            ].map((x) => (
+              <option key={x}>{x}</option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm">
+          Tiempo total (min)
+          <input
+            type="number"
+            min={5}
+            max={60}
+            className={field}
+            value={minutes}
+            onChange={(e) => {
+              setMinutes(Math.max(5, Math.min(60, Number(e.target.value))));
+              reset();
+            }}
+          />
+        </label>
+        <label className="text-sm">
+          Área de trabajo
+          <select
+            className={field}
+            value={area}
+            onChange={(e) => setArea(e.target.value)}
+          >
+            {[
+              "Todas",
+              "Movilidad",
+              "Destreza",
+              "Sensibilidad",
+              "Propiocepción",
+              "AVD",
+            ].map((x) => (
+              <option key={x}>{x}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <aside className="rounded-lg border p-4 space-y-2">
+        <h3 className="font-semibold">Razonamiento clínico</h3>
+        <p>
+          Última valoración:{" "}
+          {evaluations[0]
+            ? evaluations[0].date + " · " + evaluations[0].label
+            : "Sin valoración registrada"}
+          .
+        </p>
+        <p>
+          Seguimiento del objetivo:{" "}
+          {(() => {
+            const v = visits.find((v) => goal && v.goalIds?.includes(goal));
+            return v ? v.date + " · " + v.label : "Sin seguimiento vinculado";
+          })()}
+          .
+        </p>
+        <p>
+          {low
+            ? "Compara la calidad del primer y último intento. Prueba apoyo del antebrazo o una pausa y comprueba si recupera el control."
+            : "Elige una acción vinculada al objetivo y observa qué paso limita su realización."}{" "}
+          {mode === "casa"
+            ? "Antes de indicar práctica en casa, comprueba con la persona la tarea y la adaptación elegida."
+            : ""}
+        </p>
+        <details>
+          <summary>Bibliografía y alcance</summary>
+          <p>
+            NICE NG220, apartados 1.5.3–1.5.6: explorar el impacto de la fatiga
+            y acordar estrategias individuales.{" "}
+            <a
+              href="https://www.nice.org.uk/guidance/ng220/chapter/Recommendations"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Consultar guía
+            </a>
+            .
+          </p>
+          <p>
+            Entrenamiento orientado a tareas del miembro superior en EM:{" "}
+            <a
+              href="https://pubmed.ncbi.nlm.nih.gov/39593675/"
+              target="_blank"
+              rel="noreferrer"
+            >
+              revisión de ensayos aleatorizados
+            </a>
+            . Las adaptaciones y tiempos de estas fichas son propuestas
+            profesionales, sin validación individual por ensayo.
+          </p>
+          <p>
+            SEN, Guía de Neuroterapia ocupacional (2016), capítulos 3, 5 y 6:
+            referencia general sobre sensibilidad y desempeño de AVD.
+          </p>
+        </details>
+      </aside>
+      <p className="rounded-md bg-muted p-3 text-sm">
+        Priorizar la ocupación elegida.{" "}
+        {low
+          ? "Reducir demanda y reservar más tiempo de descanso; considerar sustituir la práctica si no se tolera."
+          : "Distribuir la práctica y observar pérdida de calidad motora."}{" "}
+        Evitar calor excesivo si existe sensibilidad. Ante síntomas nuevos o
+        empeoramiento persistente, consultar al equipo sanitario.
+      </p>
+      <button
+        type="button"
+        className="rounded border px-3 py-2"
+        disabled={!goal}
+        onClick={() => {
+          setChosen(
+            suggestHomeActivities(
+              active.find((g) => g.id === goal)?.text ?? "",
+              area,
+              low,
+            ),
+          );
+          setMinutes(10);
+          setMode("casa");
+          reset();
+        }}
+      >
+        Generar propuesta domiciliaria del área
+      </button>
+      <div className="grid gap-3 md:grid-cols-2 print:hidden">
+        {activities
+          .filter((a) => area === "Todas" || a.area === area)
+          .map((a) => (
+            <article key={a.id} className="rounded-lg border p-4 space-y-2">
+              <img
+                className="rounded"
+                width={100}
+                height={100}
+                src={"/to-em/" + a.image + ".jpg"}
+                alt={"Material de referencia: " + a.material}
+              />
+              <p className="text-xs text-muted-foreground">
+                {a.area} · {a.material}
+              </p>
+              <h3 className="font-semibold">{a.name}</h3>
+              <p className="text-sm">{a.how}</p>
+              <p className="text-sm">
+                <b>Por qué:</b> {a.why}
+              </p>
+              <p className="text-sm">
+                <b>Facilitar:</b> {a.easy}
+              </p>
+              <p className="text-sm">
+                <b>Progresar:</b> {a.hard}
+              </p>
+              <p className="text-xs">Transferencia: {a.avd}</p>
+              <button
+                className="rounded border px-3 py-1 text-sm"
+                onClick={() => {
+                  setChosen((old) =>
+                    old.includes(a.id)
+                      ? old.filter((x) => x !== a.id)
+                      : [...old, a.id],
+                  );
+                  reset();
+                }}
+              >
+                {chosen.includes(a.id) ? "Quitar" : "Añadir a sesión"}
+              </button>
+            </article>
+          ))}
+      </div>
+      <div className="rounded-lg border p-4 space-y-3">
+        <h3 className="font-semibold">Propuesta editable · {minutes} min</h3>
+        <p className="text-sm">
+          {active.find((g) => g.id === goal)?.text ||
+            "Objetivo pendiente de seleccionar"}
+        </p>
+        <p className="text-sm">
+          Preparación y revisión: {Math.min(overhead, minutes)} min. Práctica:{" "}
+          {each * picked.length} min. Pausas y ajuste:{" "}
+          {Math.max(
+            0,
+            minutes - Math.min(overhead, minutes) - each * picked.length,
+          )}{" "}
+          min.
+        </p>
+        {picked.map((a) => (
+          <div key={a.id} className="border-t pt-2 text-sm">
+            <b>
+              {a.name} · hasta {each} min
+            </b>
+            <p>{a.how}</p>
+            <p>
+              {low || level === "Moderada"
+                ? a.easy
+                : "Versión habitual; progresar solo tras comprobar tolerancia. " +
+                  a.hard}
+            </p>
+            <p>Material: {a.material}</p>
+          </div>
+        ))}
+        <p className="text-xs">
+          Dosificación orientativa, no validada. Interrumpir ante dolor, pérdida
+          de control o fatiga creciente. En casa, solo actividades comprobadas
+          como seguras; no sacrificar energía para las AVD.
+        </p>
+        <label className="block text-sm print:hidden">
+          Estado de sesión
+          <select
+            className={field}
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+          >
+            {[
+              "Pendiente",
+              "Realizada",
+              "Parcial",
+              "Modificada",
+              "Ausencia",
+            ].map((x) => (
+              <option key={x}>{x}</option>
+            ))}
+          </select>
+        </label>
+        <label className="block text-sm print:hidden">
+          Observaciones (borrador)
+          <textarea
+            className={field}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+          />
+        </label>
+        <div className="flex gap-2 flex-wrap print:hidden">
+          <button
+            className="rounded border px-3 py-2 text-sm disabled:opacity-40"
+            disabled={busy || !goal || !date}
+            onClick={() => save()}
+          >
+            Guardar sesión
+          </button>
+          <button
+            className="rounded border px-3 py-2 text-sm disabled:opacity-40"
+            disabled={busy || !goal || !date}
+            onClick={() => save(true)}
+          >
+            Duplicar como pendiente
+          </button>
+        </div>
+        <p role="status" className="text-sm print:hidden">
+          {message}
+        </p>
+        <label className="flex gap-2 text-sm print:hidden">
+          <input
+            type="checkbox"
+            checked={review}
+            onChange={(e) => setReview(e.target.checked)}
+          />
+          He revisado la seguridad, relevancia y dosificación de esta propuesta.
+        </label>
+        <button
+          className="rounded bg-[#1a5c58] text-white px-4 py-2 disabled:opacity-40 print:hidden"
+          disabled={
+            mode !== "casa" ||
+            status === "Ausencia" ||
+            !review ||
+            !active.some((g) => g.id === goal) ||
+            !picked.length ||
+            each < 1
+          }
+          onClick={async () => {
+            try {
+              await downloadHomeProgram(
+                active.find((g) => g.id === goal)?.text || "",
+                picked,
+                each,
+                low || level === "Moderada",
+              );
+              setMessage("PDF generado.");
+            } catch {
+              setMessage(
+                "No se pudo generar el PDF. Comprueba que las imágenes están disponibles.",
+              );
+            }
+          }}
+        >
+          Descargar programa ilustrado (PDF)
+        </button>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Imágenes de materiales generadas para estas fichas. El programa
+        domiciliario se prepara en el navegador.
+      </p>
+    </section>
+  );
 }
