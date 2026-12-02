@@ -4,6 +4,7 @@ import { getCurrentProfessional, canEditClinical, audit } from "@/lib/server";
 import { z } from "zod";
 type Ctx = { params: Promise<{ id: string }> };
 const payload = z.object({
+  stage: z.number().int().min(1).max(4).optional(),
   performance: z
     .enum([
       "Sin observar",

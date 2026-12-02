@@ -4,6 +4,12 @@ type Goal = { id: string; text: string; status: string };
 import { activities, suggestHomeActivities } from "./therapy-activities";
 import { downloadHomeProgram } from "./therapy-program-pdf";
 type ContextItem = { date: string; label: string; goalIds?: string[] };
+const stages = [
+  ["Observar la actividad", "Realizar la tarea elegida como se hace habitualmente. Identificar el paso difícil, la ayuda necesaria y cuándo aparece la fatiga."],
+  ["Practicar el paso difícil", "Aislar ese paso, probar un apoyo o una adaptación y registrar qué facilita realizarlo."],
+  ["Integrarlo en la actividad completa", "Repetir la tarea de principio a fin con la estrategia elegida. Ajustar los apoyos y las pausas."],
+  ["Revisar el uso en casa", "Recoger qué ocurrió en la rutina real. Comparar con el punto de partida y decidir si mantener, repetir o cambiar el objetivo."],
+];
 export function TherapyPlanner({
   goals,
   patientId,
@@ -15,6 +21,9 @@ export function TherapyPlanner({
   evaluations?: ContextItem[];
   visits?: ContextItem[];
 }) {
+  const [overview,setOverview]=useState(true);
+  const [stage,setStage]=useState<number>();
+  const [overviewGoal,setOverviewGoal]=useState("");
   const [goal, setGoal] = useState("");
   const [area, setArea] = useState("Todas");
   const [level, setLevel] = useState("Moderada");
@@ -30,6 +39,7 @@ export function TherapyPlanner({
     new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" }),
   );
   type Draft = {
+    stage?:number;
     performance?: string;
     goal: string;
     area: string;
@@ -68,6 +78,7 @@ export function TherapyPlanner({
   }, [endpoint]);
   function load(row: Saved) {
     const d = row.payload;
+    setStage(d.stage);setOverviewGoal(d.goal);setOverview(false);
     setPerformance(d.performance ?? "Sin observar");
     setCurrent(row.id);
     setGoal(d.goal);
@@ -93,6 +104,7 @@ export function TherapyPlanner({
         body: JSON.stringify({
           id: copy ? null : current,
           payload: {
+            stage,
             performance: copy ? "Sin observar" : performance,
             goal,
             area,
@@ -120,6 +132,8 @@ export function TherapyPlanner({
     }
   }
   const active = goals.filter((g) => g.status === "En curso");
+  const focus = overviewGoal || active[0]?.id || goals[0]?.id || "";
+  const ordered = saved.filter(r=>r.payload.goal===focus).sort((a,b)=>a.payload.date.localeCompare(b.payload.date)||a.id.localeCompare(b.id));
   const picked = activities.filter((a) => chosen.includes(a.id));
   const low = fat === "Elevada" || performance === "Pierde precisión o ritmo";
   const overhead = mode === "centro" ? 10 : 2;
@@ -131,26 +145,8 @@ export function TherapyPlanner({
     setReview(false);
     setStatus("Pendiente");
   }
-  return (
-    <section className="space-y-4">
-      <header>
-        <h2 className="text-xl font-semibold text-[#1a5c58]">
-          Planificador terapéutico · EM
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          Selecciona un objetivo de la ficha y adapta la sesión. Puedes
-          recuperar los borradores desde tu cuenta profesional.
-        </p>
-      </header>
-      <div className="rounded-lg border p-4 space-y-2 print:hidden">
-        <h3 className="font-semibold">Sesiones guardadas</h3>
-        <p className="text-sm text-muted-foreground">
-          Recupera una sesión pendiente, ausente o modificada. No se avanza
-          automáticamente por fechas.
-        </p>
-        <button
-          className="rounded border px-3 py-1 text-sm"
-          onClick={() => {
+  function startSession(target:string, step?:number) {
+
             setDate(
               new Date().toLocaleDateString("sv-SE", {
                 timeZone: "Europe/Madrid",
@@ -167,9 +163,48 @@ export function TherapyPlanner({
             setNotes("");
             setChosen([]);
             setReview(false);
-            setGoal("");
+            setGoal(target);
             setMessage("");
-          }}
+    setStage(step);setOverview(false);
+  }
+  return (
+    <section className="space-y-4">
+      <header>
+        <h2 className="text-xl font-semibold text-[#1a5c58]">
+          Planificador terapéutico · EM
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Selecciona un objetivo de la ficha y adapta la sesión. Puedes
+          recuperar los borradores desde tu cuenta profesional.
+        </p>
+      </header>
+      <nav className="flex gap-2" aria-label="Vista del planificador">
+        <button type="button" className="rounded border px-3 py-2" aria-pressed={overview} onClick={()=>setOverview(true)}>Plan general</button>
+        <button type="button" className="rounded border px-3 py-2" aria-pressed={!overview} onClick={()=>setOverview(false)}>Detalle de sesión</button>
+      </nav>
+      {overview ? <div className="space-y-4">
+        <label className="block">Objetivo del plan<select className={field} value={focus} onChange={e=>setOverviewGoal(e.target.value)}>{goals.map(g=><option key={g.id} value={g.id}>{g.text}</option>)}</select></label>
+        <h3 className="font-semibold">Recorrido orientativo por sesiones</h3>
+        <p className="text-sm">Puedes dedicar varias visitas al mismo paso. Las fechas y el estado aparecen cuando guardas una sesión.</p>
+        <ol className="space-y-3">{stages.map(([title,summary],index)=>{
+          const rows=ordered.filter(r=>r.payload.stage===index+1);
+          return <li key={title} className="rounded-lg border p-4 space-y-2"><h4 className="font-semibold">Sesión {index+1} · {title}</h4><p>{summary}</p>
+          {rows.map(r=><button key={r.id} className="block underline text-sm" onClick={()=>load(r)}>{r.payload.date} · {r.payload.status} · {r.payload.minutes} min · Ver detalle</button>)}
+          <button disabled={!active.some(g=>g.id===focus)} className="rounded border px-3 py-1 text-sm" onClick={()=>startSession(focus,index+1)}>{rows.length?"Preparar otra visita para este paso":"Preparar sesión"}</button></li>
+        })}</ol>
+        {ordered.some(r=>!r.payload.stage) && <div><h3 className="font-semibold">Otras sesiones del objetivo</h3>{ordered.filter(r=>!r.payload.stage).map(r=><button className="block underline" key={r.id} onClick={()=>load(r)}>{r.payload.date} · {r.payload.status} · Ver detalle</button>)}</div>}
+        {message && <p role="status">{message}</p>}
+      </div> : <>
+      {stage && <h3 className="font-semibold">Sesión {stage} · {stages[stage-1]?.[0]}</h3>}
+      <div className="rounded-lg border p-4 space-y-2 print:hidden">
+        <h3 className="font-semibold">Sesiones guardadas</h3>
+        <p className="text-sm text-muted-foreground">
+          Recupera una sesión pendiente, ausente o modificada. No se avanza
+          automáticamente por fechas.
+        </p>
+        <button
+          className="rounded border px-3 py-1 text-sm"
+          onClick={() => startSession(focus)}
         >
           Nueva sesión
         </button>
@@ -565,6 +600,7 @@ export function TherapyPlanner({
         Imágenes de materiales generadas para estas fichas. El programa
         domiciliario se prepara en el navegador.
       </p>
+      </>}
     </section>
   );
 }
