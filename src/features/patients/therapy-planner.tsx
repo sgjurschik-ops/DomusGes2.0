@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 type Goal = { id: string; text: string; status: string };
-import { activities, suggestHomeActivities } from "./therapy-activities";
+import { buttonComponents, activities, suggestHomeActivities } from "./therapy-activities";
 import { downloadHomeProgram } from "./therapy-program-pdf";
 type ContextItem = { date: string; label: string; goalIds?: string[] };
 const stages = [
@@ -136,7 +136,9 @@ export function TherapyPlanner({
   const active = goals.filter((g) => g.status === "En curso");
   const focus = overviewGoal || active[0]?.id || goals[0]?.id || "";
   const ordered = saved.filter(r=>r.payload.goal===focus).sort((a,b)=>a.payload.date.localeCompare(b.payload.date)||a.id.localeCompare(b.id));
-  const picked = activities.filter((a) => chosen.includes(a.id));
+  const [components,setComponents]=useState<string[]>(["button-pinch"]);
+  const isButtonGoal=/\b(abroch|desabroch|bot[oó]n)/i.test(goals.find(g=>g.id===focus)?.text??"");
+  const picked = chosen.flatMap(id=>activities.filter(a=>a.id===id));
   const low = fat === "Elevada" || performance === "Pierde precisión o ritmo";
   const overhead = mode === "centro" ? 10 : 2;
   const budget = Math.max(0, minutes - overhead);
@@ -147,7 +149,7 @@ export function TherapyPlanner({
     setReview(false);
     setStatus("Pendiente");
   }
-  function startSession(target:string, step?:number) {
+  function startSession(target:string, step?:number, exercises?:string[]) {
 
             setDate(
               new Date().toLocaleDateString("sv-SE", {
@@ -163,7 +165,7 @@ export function TherapyPlanner({
             setCurrent(null);
             setStatus("Pendiente");
             setNotes("");
-            setChosen(suggestHomeActivities(goals.find(g=>g.id===target)?.text ?? "", "Todas", false,step));
+            setChosen(exercises ?? suggestHomeActivities(goals.find(g=>g.id===target)?.text ?? "", "Todas", false,step));
             setReview(false);
             setGoal(target);
             setMessage("");
@@ -181,7 +183,16 @@ export function TherapyPlanner({
           {goals.length>1 && <details className="mt-4"><summary className="cursor-pointer text-sm underline">Cambiar objetivo</summary><select aria-label="Objetivo del plan" className="mt-2 max-w-full rounded bg-white p-2 text-black" value={focus} onChange={e=>setOverviewGoal(e.target.value)}>{goals.map(g=><option key={g.id} value={g.id}>{g.text}</option>)}</select></details>}</div>
           {focus && <img alt="" className="w-24 md:w-40 object-cover" src={"/to-em/"+(activities.find(a=>a.id===suggestHomeActivities(goals.find(g=>g.id===focus)?.text??"","Todas",false)[0])?.image||"manos")+".jpg"}/>}
         </div>
-        <h3 className="font-semibold text-lg">Fases de trabajo</h3>
+        {isButtonGoal ? <section className="rounded-xl border bg-card p-5 space-y-4">
+          <h3 className="font-semibold text-lg">¿Qué dificulta el abrochado hoy?</h3>
+          <p>Prueba primero un botón habitual. Elige los componentes que quieras explorar en esta visita.</p>
+          <div className="grid gap-3 md:grid-cols-2">{buttonComponents.map(c=>{
+            const activity=activities.find(a=>a.id===c.id)!;
+            return <label key={c.id} className="rounded-lg border p-3 cursor-pointer"><span className="flex items-center gap-2"><input type="checkbox" checked={components.includes(c.id)} onChange={()=>setComponents(old=>old.includes(c.id)?old.filter(id=>id!==c.id):[...old,c.id])}/><strong>{c.label}</strong></span><span className="block text-sm mt-1">{c.difficulty}</span><span className="block text-sm mt-2">{activity.name} · {activity.material}</span></label>
+          })}</div>
+          <p className="text-sm">Al terminar, repite el mismo botón. Compara los deslizamientos, la ayuda necesaria y la fatiga con el primer intento.</p>
+          <button disabled={!active.some(g=>g.id===focus)} className="rounded-lg bg-[#205b53] text-white px-4 py-2" onClick={()=>startSession(focus,undefined,["shirt-observe",...buttonComponents.filter(c=>components.includes(c.id)).map(c=>c.id),"shirt"])}>Preparar esta visita</button>
+        </section> : <><h3 className="font-semibold text-lg">Fases de trabajo</h3>
         <p className="text-sm">Elige la fase que corresponda hoy. Puedes guardar varias visitas en la misma fase y volver a una anterior.</p>
         <ol className="grid gap-3 md:grid-cols-2">{stages.map(([title,summary],index)=>{
           const rows=ordered.filter(r=>r.payload.stage===index+1);
@@ -189,7 +200,7 @@ export function TherapyPlanner({
           <p className="text-sm"><b>Ejercicio propuesto · </b>{activities.find(a=>a.id===suggestHomeActivities(goals.find(g=>g.id===focus)?.text??"","Todas",false,index+1)[0])?.name || "Elegir con la persona en sesión"}</p>
           {rows.map(r=><button key={r.id} className="block underline text-sm" onClick={()=>load(r)}>{r.payload.date} · {r.payload.status} · {r.payload.minutes} min · Ver detalle</button>)}
           <button disabled={!active.some(g=>g.id===focus)} className="rounded-lg bg-[#205b53] text-white px-4 py-2 text-sm disabled:opacity-40" onClick={()=>startSession(focus,index+1)}>{rows.length?"Preparar otra visita para este paso":"Preparar sesión"}</button></li>
-        })}</ol>
+        })}</ol></>}
         {ordered.length>0 && <div className="rounded-xl border p-4"><h3 className="font-semibold">Visitas de este objetivo</h3>{ordered.map((r,i)=><button className="block text-left underline py-2" key={r.id} onClick={()=>load(r)}>Visita {i+1} · {r.payload.date} · {r.payload.stage ? "Fase "+r.payload.stage+" · " : ""}{r.payload.status}</button>)}</div>}
         {goal && <button className="rounded border px-3 py-2" onClick={()=>setOverview(false)}>Volver a la sesión abierta</button>}
         {message && <p role="status">{message}</p>}
@@ -198,10 +209,10 @@ export function TherapyPlanner({
       <div className="rounded-xl border bg-card p-5 space-y-3">
         <h3 className="font-semibold">Qué vamos a practicar</h3>
         {!picked.length && <p>Selecciona en «Elegir otras actividades» un ejercicio que trabaje el paso difícil de este objetivo.</p>}
-        {picked.map((a) => (
+        {picked.map((a,index) => (
           <div key={a.id} className="border-t pt-2 text-sm">
             <img alt="" width={64} height={64} className="float-right rounded-lg ml-3" src={"/to-em/"+a.image+".jpg"}/><b>
-              {a.name}
+              {index+1}. {a.name}
             </b>
             <p><b>Cómo hacerlo · </b>{a.how}</p><p><b>Para qué · </b>{a.why}</p>
             <p>
@@ -210,7 +221,7 @@ export function TherapyPlanner({
                 : "Versión habitual; progresar solo tras comprobar tolerancia. " +
                   a.hard}
             </p>
-            <p>Material: {a.material}</p>
+            <p>Material: {a.material}</p>{a.id==="shirt" && chosen.includes("shirt-observe") && <p><b>Comprobación final · </b>Repite el primer botón en las mismas condiciones. Anota si resbala menos, qué ayuda necesita y qué esfuerzo refiere.</p>}
           </div>
         ))}
         <p className="text-xs">
