@@ -43,6 +43,7 @@ model Professional {
   tasks            Task[]
   evaluations      PatientEvaluation[]
   piais            Piai[]
+  therapyPlans TherapyPlan[]
   careGuidesUpdated CareGuide[]
   incidents         Incident[]
 
@@ -94,6 +95,7 @@ model Patient {
   evaluations   PatientEvaluation[]
   piais         Piai[]
   occupationalProfile OccupationalProfile?
+  therapyPlans TherapyPlan[]
   careGuide     CareGuide?
   incidents     Incident[]
 
@@ -518,4 +520,16 @@ model Incident {
 
   @@index([patientId, occurredAt])
   @@index([status, occurredAt])
+}
+
+model TherapyPlan {
+ id String @id @default(cuid())
+ patientId String
+ professionalId String
+ payload Json
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ patient Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+ professional Professional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+ @@index([patientId, professionalId, updatedAt])
 }

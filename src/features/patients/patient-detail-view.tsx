@@ -53,6 +53,7 @@ import {
 import { toast } from "@/hooks/use-toast";
 import { OccupationalProfileTab, getProfileCompletion } from "./occupational-profile-tab";
 import { InterventionPlanTab } from "./intervention-plan-tab";
+import { TherapyPlanner } from "./therapy-planner";
 import { EvaluationTab } from "./evaluation-tab";
 import { PiaiTab } from "./piai-tab";
 import { CareGuideTab } from "./care-guide-tab";
@@ -541,6 +542,7 @@ export function PatientDetailView() {
           {!isAdmin && <TabsTrigger value="intervention-plan" className={cn(TAB_BASE, TAB_DOC)}>{isDayCenter ? "PIAI" : "Plan de intervención"}</TabsTrigger>}
           {!isAdmin && isDayCenter && <TabsTrigger value="care-guide" className={cn(TAB_BASE, TAB_DOC)}>Guía de cuidados</TabsTrigger>}
           {!isAdmin && <TabsTrigger value="incidents" className={cn(TAB_BASE, TAB_DOC)}>Incidencias</TabsTrigger>}
+          {!isAdmin && isTO && !!me && patient.therapistIds.includes(me.id) && <TabsTrigger value="therapy-planner" className={cn(TAB_BASE, TAB_DOC)}>Planificador TO</TabsTrigger>}
         </TabsList>
 
         {/* Overview */}
@@ -917,6 +919,7 @@ export function PatientDetailView() {
 </TabsContent>}
 
 {/* Incidencias de esta persona */}
+{!isAdmin && isTO && !!me && patient.therapistIds.includes(me.id) && <TabsContent value="therapy-planner" className="mt-3"><TherapyPlanner key={patient.id} patientId={patient.id} goals={patientGoals} evaluations={(evaluations ?? []).map(e=>({date:formatDate(e.date),label:[e.profession,e.kind,htmlToText(e.generalData).slice(0,320)].filter(Boolean).join(" · ")}))} visits={(visits ?? []).map(v=>({date:formatDate(v.date),label:[v.title || "Seguimiento",htmlToText(v.notes).slice(0,320)].filter(Boolean).join(" · "),goalIds:v.goalIds ?? []}))} /></TabsContent>}
 {!isAdmin && <TabsContent value="incidents" className="mt-3">
   <IncidentsList patientId={patient.id} patientName={patient.fullName} />
 </TabsContent>}
