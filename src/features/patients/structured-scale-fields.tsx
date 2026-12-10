@@ -184,9 +184,32 @@ function MeasurementScaleFields({ scale, itemScores, onChange }: Props) {
         <div className="grid sm:grid-cols-2 gap-3">
           {(["dominant", "nonDominant"] as const).map(side => (
             <div key={side} className="space-y-2">
-              <Label className="text-xs">{side === "dominant" ? "Mano dominante" : "Mano no dominante"} (segundos)</Label>
-              <Input type="number" step="0.1" min="0.1" disabled={itemScores[side + "_incomplete"] === 1}
-                value={itemScores[side] ?? ""} onChange={e => set(side, e.target.value)} />
+              <Label className="text-xs">{side === "dominant" ? "Mano dominante" : "Mano no dominante"}</Label>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="space-y-1 text-xs">
+                  <span>Minutos</span>
+                  <Input type="number" step="1" min="0" placeholder="0"
+                    disabled={itemScores[side + "_incomplete"] === 1}
+                    value={itemScores[side] === undefined ? "" : Math.floor(itemScores[side] / 60)}
+                    onChange={e => {
+                      const minutes = Number(e.target.value);
+                      if (!Number.isInteger(minutes) || minutes < 0) return;
+                      const seconds = Math.round(((itemScores[side] ?? 0) % 60) * 10) / 10;
+                      set(side, minutes * 60 + seconds || "");
+                    }} />
+                </label>
+                <label className="space-y-1 text-xs">
+                  <span>Segundos</span>
+                  <Input type="number" step="0.1" min="0" max="59.9" placeholder="0"
+                    disabled={itemScores[side + "_incomplete"] === 1}
+                    value={itemScores[side] === undefined ? "" : Math.round((itemScores[side] % 60) * 10) / 10}
+                    onChange={e => {
+                      const seconds = Number(e.target.value);
+                      if (!Number.isFinite(seconds) || seconds < 0 || seconds >= 60) return;
+                      set(side, Math.floor((itemScores[side] ?? 0) / 60) * 60 + seconds || "");
+                    }} />
+                </label>
+              </div>
               <label className="flex items-center gap-2 text-xs">
                 <input type="checkbox" checked={itemScores[side + "_incomplete"] === 1} onChange={e => {
                   const next = { ...itemScores };
