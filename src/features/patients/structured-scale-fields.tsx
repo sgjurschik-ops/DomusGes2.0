@@ -359,8 +359,10 @@ export function JamarReferenceSummary({ itemScores, onChange }: { itemScores: Re
       onChange(next);
     } else setPreview(prev => ({ ...prev, [key]: n }));
   }
-  const row = jamarNormRow(scores);
-  const ref = jamarReference({ ...scores, refProtocol: 1 });
+  const older = scores.refAge > 65 && scores.refAge <= 120;
+  const referenceScores = older ? { ...scores, refAge: 65 } : scores;
+  const row = jamarNormRow(referenceScores);
+  const ref = jamarReference({ ...referenceScores, refProtocol: 1 });
   const d = jamarHand(scores, "msd"), i = jamarHand(scores, "msi");
   const asymmetry = d.max !== null && i.max !== null && Math.max(d.max, i.max) > 0
     ? 100 * Math.abs(d.max - i.max) / Math.max(d.max, i.max) : null;
@@ -379,6 +381,7 @@ export function JamarReferenceSummary({ itemScores, onChange }: { itemScores: Re
           <div key={side} className="rounded-lg border bg-muted/25 px-3 py-2">
             <p className="text-xs text-muted-foreground">Mano {label.toLowerCase()}{(side === "msd" && scores.refHand === 1) || (side === "msi" && scores.refHand === 2) ? " · dominante" : ""}</p>
             <p className="text-xl font-semibold tabular-nums">{fmt(hand.max)}</p>
+            <div className="my-1 h-2 rounded-full bg-muted"><div className="h-full rounded-full bg-primary/60" style={{width: `${100 * (hand.max ?? 0) / Math.max(d.max ?? 0, i.max ?? 0, 0.1)}%`}} /></div>
             <p className="text-xs text-muted-foreground">Máximo de {hand.count} {hand.count === 1 ? "intento" : "intentos"}</p>
           </div>
         ))}
@@ -387,7 +390,17 @@ export function JamarReferenceSummary({ itemScores, onChange }: { itemScores: Re
       <div className="rounded-lg border p-3 space-y-2">
         <p className="text-xs font-medium text-muted-foreground">Comparación con población española · mano dominante</p>
         {ref ? <>
-          <p className={"text-base font-semibold " + (low || high ? "text-amber-700 dark:text-amber-300" : "text-foreground")}>{classification}</p>
+          <p className={"text-base font-semibold " + (low || high ? "text-amber-700 dark:text-amber-300" : "text-foreground")}>{older ? classification.replace("intervalo de referencia", "intervalo orientativo de 61–65 años") : classification}</p>
+          {older && <p className="text-xs font-medium text-amber-700 dark:text-amber-300">Edad real: {scores.refAge} años. Comparación orientativa con el grupo de 61–65 años; no validada para esta edad.</p>}
+          <div className="space-y-2 py-2">
+            <div className="relative h-4 rounded-full bg-muted" role="img" aria-label={`Resultado ${clinicalNumber(ref.value)} kg; intervalo ${clinicalNumber(ref.row.values[0])} a ${clinicalNumber(ref.row.values[6])} kg`}>
+              <div className="absolute h-full rounded bg-emerald-200 dark:bg-emerald-800" style={{left: `${100 * ref.row.values[0] / Math.max(ref.value, ref.row.values[6] * 1.15)}%`, width: `${100 * (ref.row.values[6] - ref.row.values[0]) / Math.max(ref.value, ref.row.values[6] * 1.15)}%`}} />
+              <div className="absolute top-0 h-full w-0.5 bg-foreground/50" style={{left: `${100 * ref.median / Math.max(ref.value, ref.row.values[6] * 1.15)}%`}} />
+              <div className="absolute -top-1 h-6 w-1 rounded bg-primary" style={{left: `${100 * ref.value / Math.max(ref.value, ref.row.values[6] * 1.15)}%`, transform: "translateX(-50%)"}} />
+            </div>
+            <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground"><span>P5: {fmt(ref.row.values[0])}</span><span>P50: {fmt(ref.median)}</span><span>P95: {fmt(ref.row.values[6])}</span></div>
+            <p className="text-xs">Marcador: {fmt(ref.value)} · {older ? "Referencia orientativa 61–65 años" : `Percentil: ${ref.interval}`}</p>
+          </div>
           <div className="grid grid-cols-2 gap-2 text-sm">
             <div><p className="text-xs text-muted-foreground">Resultado</p><p className="font-semibold">{fmt(ref.value)}</p></div>
             <div><p className="text-xs text-muted-foreground">Intervalo habitual (P5–P95)</p><p className="font-semibold">{clinicalNumber(ref.row.values[0])}–{clinicalNumber(ref.row.values[6])} kg</p></div>
@@ -396,7 +409,7 @@ export function JamarReferenceSummary({ itemScores, onChange }: { itemScores: Re
           {high && <p className="text-xs text-amber-700 dark:text-amber-300">Comprueba que la medición está en kg y no en libras (lb).</p>}
           {scores.refProtocol !== 1 && <p className="text-xs text-amber-700 dark:text-amber-300">Orientativo: falta confirmar el protocolo.</p>}
         </> : <>
-          <p className="text-sm text-muted-foreground">{!row ? "Introduce edad (18–65 años) y sexo para consultar la referencia." : !dominantKnown ? "Selecciona la mano dominante." : "Completa sus tres intentos para interpretar el resultado."}</p>
+          <p className="text-sm text-muted-foreground">{!row ? "Introduce edad (desde 18 años) y sexo para consultar la referencia." : !dominantKnown ? "Selecciona la mano dominante." : "Completa sus tres intentos para interpretar el resultado."}</p>
           {row && <p className="text-sm font-medium">Intervalo habitual: {clinicalNumber(row.values[0])}–{clinicalNumber(row.values[6])} kg · Valor central: {fmt(row.values[3])}</p>}
         </>}
         <p className="text-xs text-muted-foreground">No hay baremo para la mano no dominante en este estudio.</p>
@@ -427,7 +440,7 @@ export function JamarReferenceSummary({ itemScores, onChange }: { itemScores: Re
         <div className="space-y-2 pt-3">
           <p>Derecha: {d.values.map(clinicalNumber).join(" / ") || "—"} kg · Media: {fmt(d.mean)}</p>
           <p>Izquierda: {i.values.map(clinicalNumber).join(" / ") || "—"} kg · Media: {fmt(i.mean)}</p>
-          {ref && <p>Percentil: {ref.interval} · Diferencia respecto a P50: {clinicalNumber(ref.difference)} %.</p>}
+          {ref && <p>{older ? "Comparación orientativa con 61–65 años" : `Percentil: ${ref.interval}`} · Diferencia respecto a P50: {clinicalNumber(ref.difference)} %.</p>}
           <div className="overflow-x-auto"><table className="w-full text-center"><thead><tr className="bg-muted/50"><th className="p-1 text-left">Sexo / edad</th>{JAMAR_PERCENTILES.map(p => <th key={p} className="p-1">P{p}</th>)}</tr></thead><tbody>{rows.map(r => <tr key={r.sex + ":" + r.min} className="border-t"><th className="p-1 text-left font-medium whitespace-nowrap">{r.sex === 1 ? "H" : "M"} {r.min}–{r.max}</th>{r.values.map((v,k) => <td key={k} className="p-1">{clinicalNumber(v)}</td>)}</tr>)}</tbody></table></div>
           <p className="text-muted-foreground">P5–P95 comprende el 90 % central de los valores de referencia de población sana de 18–65 años. Es una comparación descriptiva, no un diagnóstico ni una medida de cambio clínicamente significativo.</p>
           <a className="text-primary underline" href={JAMAR_ES_SOURCE} target="_blank" rel="noreferrer">Sánchez-Torralvo et al. (2018), tabla III · estudio original</a>
