@@ -1368,7 +1368,7 @@ function QuickNotes({ patientId }: { patientId: string }) {
 
   const wide = notes.length > 3;
   return (
-    <div className={cn("shrink-0 flex flex-col gap-2 w-full transition-[width]", wide ? "lg:w-[34rem]" : "lg:w-[22rem]")}>
+    <div className="flex min-w-0 w-full flex-col gap-2">
       <div className="flex items-center justify-between">
         <span className="text-[10px] uppercase tracking-wide font-bold text-muted-foreground flex items-center gap-1" title="Privadas: solo tú las ves">
           <StickyNote className="w-3 h-3" /> Notas rápidas <Lock className="w-2.5 h-2.5" />
