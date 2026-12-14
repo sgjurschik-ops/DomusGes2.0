@@ -48,7 +48,7 @@ import { PatientReportDialog } from "./patient-report-dialog";
 import { ArrowLeft, Phone, MapPin, Stethoscope, Target, User2, Calendar, ClipboardList, Plus, Trash2, Pencil, MoreVertical, ArrowUp, ArrowDown, Minus, AlertTriangle, FileDown, Activity, ListChecks, StickyNote, Home, Hand, Fingerprint, BatteryLow, Brain, ShieldCheck, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
-  AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, Dot,
+  LineChart, Line, Legend, AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, Dot,
 } from "recharts";
 import { toast } from "@/hooks/use-toast";
 import { OccupationalProfileTab, getProfileCompletion } from "./occupational-profile-tab";
@@ -365,7 +365,7 @@ export function PatientDetailView() {
 
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
-  const [evolutionView, setEvolutionView] = useState<"chart" | "table">("table");
+  const [evolutionView, setEvolutionView] = useState<"chart" | "table" | "history">("chart");
 
   // Perfil ocupacional OPCIONAL (solo Terapia ocupacional): la pestaña se ve
   // si se ha activado para este/a usuario/a o si ya tiene datos de antes
@@ -962,23 +962,24 @@ export function PatientDetailView() {
               <button type="button"
                 className={`px-3 py-1.5 text-xs rounded-sm transition-colors ${evolutionView === "table" ? "bg-background shadow-sm font-medium" : "text-muted-foreground hover:text-foreground"}`}
                 onClick={() => setEvolutionView("table")}>
-                Tabla evolución
+                Tabla comparativa
               </button>
               <button type="button"
                 className={`px-3 py-1.5 text-xs rounded-sm transition-colors ${evolutionView === "chart" ? "bg-background shadow-sm font-medium" : "text-muted-foreground hover:text-foreground"}`}
                 onClick={() => setEvolutionView("chart")}>
-                Por escala
+                Evolución gráfica
               </button>
+              <button type="button" className={`px-3 py-1.5 text-xs rounded-sm ${evolutionView === "history" ? "bg-background shadow-sm font-medium" : "text-muted-foreground"}`} onClick={() => setEvolutionView("history")}>Historial</button>
             </div>
           </div>
 
           {evolutionView === "table" ? (
             <EvolutionTable assessments={assessments ?? []} onOpenAssessment={setOpenAssessmentId} />
-          ) : (
+          ) : evolutionView === "chart" ? (
             <ProgressChart assessments={assessments ?? []} onOpenAssessment={setOpenAssessmentId} />
-          )}
+          ) : null}
 
-          {!assessments || assessments.length === 0 ? (
+          {evolutionView === "history" && (!assessments || assessments.length === 0 ? (
             <Card className="p-8 text-center text-sm text-muted-foreground">
               {me && allowedScales.length === 0
                 ? "Aún no se han incorporado las escalas propias de esta especialidad."
@@ -1005,14 +1006,14 @@ export function PatientDetailView() {
                           </p>
                           {a.notes && <p className="text-xs text-muted-foreground mt-1 italic">{a.notes}</p>}
                         </div>
-                        <span className="font-mono text-sm font-semibold shrink-0">{a.score}</span>
+                        <span className="text-sm font-medium min-w-0 max-w-[65%] break-words text-right">{a.score}</span>
                       </button>
                     </li>
                   ))}
                 </ul>
               </CardContent>
             </Card>
-          )}
+          ))}
             </TabsContent>
           </Tabs>
         </TabsContent>}
@@ -1672,7 +1673,7 @@ function ProgressChart({
   assessments,
   onOpenAssessment,
 }: {
-  assessments: { id: string; scale: string; score: string; date: string }[];
+  assessments: { id: string; scale: string; score: string; date: string; itemScores?: Record<string, number> | null }[];
   onOpenAssessment: (id: string) => void;
 }) {
   // Group by scale, keeping both the normalized value (for the mini chart's
@@ -1681,6 +1682,8 @@ function ProgressChart({
   const data = useMemo(() => {
     const byScale: Record<string, { id: string; date: string; value: number; label: string }[]> = {};
     for (const a of assessments) {
+      if (["JAMAR", "9HPT", "Minnesota", "Box and Block", "COPM"].includes(a.scale)) continue;
+      if (!/^\s*\d+(?:[.,]\d+)?(?:\s*\/\s*\d+)?(?:\s|$)/.test(a.score)) continue;
       const m = a.score.match(/^(\d+)\s*\/\s*(\d+)/);
       const v = m ? (parseFloat(m[1]) / parseFloat(m[2])) * 100 : parseFloat(a.score);
       if (isNaN(v)) continue;
@@ -1693,7 +1696,8 @@ function ProgressChart({
     }));
   }, [assessments]);
 
-  if (data.length === 0) {
+  const bilateral = ["JAMAR", "9HPT", "Minnesota", "Box and Block"].filter(scale => assessments.some(a => a.scale === scale));
+  if (data.length === 0 && bilateral.length === 0) {
     return (
       <Card className="p-12 text-center">
         <p className="text-sm text-muted-foreground">
@@ -1713,6 +1717,7 @@ function ProgressChart({
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
+        {bilateral.map(scale => <BilateralTrend key={scale} scale={scale} assessments={assessments.filter(a => a.scale === scale)} onOpenAssessment={onOpenAssessment} />)}
         {data.map((d, i) => (
           <ScaleTrendRow
             key={d.scale}
@@ -1759,9 +1764,9 @@ function ScaleTrendRow({
   // (e.g. 65 → 55) is visually legible instead of looking almost flat.
   const values = points.map((p) => p.value);
   const min = Math.min(...values);
-  const max = Math.min(100, Math.max(...values));
+  const max = Math.max(...values);
   const pad = Math.max((max - min) * 0.3, 4);
-  const domain: [number, number] = [Math.max(0, min - pad), Math.min(100, max + pad)];
+  const domain: [number, number] = [Math.max(0, min - pad), max + pad];
 
   const chartData = points.map((p) => ({
     ...p,
@@ -1794,7 +1799,7 @@ function ScaleTrendRow({
                 "inline-flex items-center gap-0.5 font-medium shrink-0 " +
                 (isImprovement ? "text-emerald-600" : isDecline ? "text-red-600" : "text-muted-foreground")
               }
-              title={isImprovement ? "Mejora respecto a la evaluación anterior" : isDecline ? "Empeora respecto a la evaluación anterior" : "Sin cambios"}
+              title="Cambio numérico respecto a la evaluación anterior"
             >
               {delta > 0 ? <ArrowUp className="w-3 h-3" /> : delta < 0 ? <ArrowDown className="w-3 h-3" /> : <Minus className="w-3 h-3" />}
               {Math.abs(delta)}
@@ -1826,4 +1831,34 @@ function ScaleTrendRow({
       </div>
     </div>
   );
+}
+
+function BilateralTrend({scale, assessments, onOpenAssessment}: {scale: string; assessments: {id:string; date:string; score:string; itemScores?: Record<string,number>|null}[]; onOpenAssessment:(id:string)=>void}) {
+  const keys = scale === "Minnesota" ? ["p1_msd","p1_msi","p2_msd","p2_msi","p3_msd","p3_msi"] : scale === "JAMAR" ? ["msd","msi"] : ["dominant","nonDominant"];
+  const labels = scale === "Minnesota" ? ["P1 derecha","P1 izquierda","P2 derecha","P2 izquierda","P3 derecha","P3 izquierda"] : scale === "JAMAR" ? ["Derecha","Izquierda"] : ["Dominante","No dominante"];
+  const unit = scale === "JAMAR" ? "kg" : scale === "Box and Block" ? "bloques" : "s";
+  const fmt = (n:number) => unit === "s" && n >= 60 ? Math.floor(n/60)+" min "+Number((n%60).toFixed(1)).toLocaleString("es-ES")+" s" : Number(n.toFixed(1)).toLocaleString("es-ES")+" "+unit;
+  const points = [...assessments].sort((a,b)=>a.date.localeCompare(b.date)).map(a=>{
+    const scores=a.itemScores ?? {};
+    const values: Record<string,number|null>={};
+    for(const k of keys){
+      const attempts=[1,2,3].map(i=>scores[k+"_"+i]).filter(v=>Number.isFinite(v)&&v>=0);
+      const v=scale==="JAMAR" ? attempts.length ? Math.max(...attempts) : null : scores[k+"_incomplete"]===1 ? null : scores[k];
+      values[k]=typeof v==="number"&&Number.isFinite(v)&&v>=0?v:null;
+    }
+    return {...a,...values, timestamp:new Date(a.date).getTime()};
+  });
+  return <section className="space-y-3 border rounded-lg p-4">
+    <div className="flex justify-between gap-2"><h4 className="font-semibold text-sm">{scale}</h4><span className="text-xs text-muted-foreground">{unit==="s"?"Menor tiempo = ejecución más rápida":unit==="kg"?"Fuerza máxima":"Bloques"}</span></div>
+    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">{keys.map((k,i)=>{
+      const valid=points.filter(p=>p[k as keyof typeof p]!==null);
+      const last=valid[valid.length-1],prev=valid[valid.length-2];
+      const v=last?.[k as keyof typeof last] as number|undefined;
+      const delta=prev&&typeof v==="number"?v-Number(prev[k as keyof typeof prev]):null;
+      return <div key={k} className="rounded-md bg-muted/40 p-2"><p className="text-xs" style={{color:SCALE_COLORS[i]}}>{labels[i]}</p><p className="text-xl font-semibold">{typeof v==="number"?fmt(v):"—"}</p><p className="text-xs text-muted-foreground">{delta===null?"Sin comparación":delta===0?"Sin variación":(delta>0?"+":"−")+fmt(Math.abs(delta))+" respecto al anterior"}</p></div>;
+    })}</div>
+    <div className="h-56 w-full"><ResponsiveContainer width="100%" height="100%"><LineChart data={points} margin={{top:10,right:20,left:0,bottom:0}}><XAxis dataKey="timestamp" type="number" domain={["dataMin","dataMax"]} tickFormatter={v=>new Date(v).toLocaleDateString("es-ES",{month:"short",year:"2-digit",day:"numeric"})} tick={{fontSize:10}}/><YAxis domain={[0,"auto"]} tick={{fontSize:10}}/><Tooltip labelFormatter={v=>new Date(Number(v)).toLocaleDateString("es-ES")} formatter={(v:number)=>fmt(v)}/><Legend wrapperStyle={{fontSize:11}}/>{keys.map((k,i)=><Line key={k} name={labels[i]} dataKey={k} type="linear" stroke={SCALE_COLORS[i]} strokeWidth={2} connectNulls={false} dot={(props:any)=>{const {key,...rest}=props;return <Dot key={key} {...rest} r={4} onClick={()=>onOpenAssessment(rest.payload.id)} style={{cursor:"pointer"}}/>;}}/>)}</LineChart></ResponsiveContainer></div>
+    {scale==="9HPT"&&points.filter(p=>p.itemScores?.dominant_incomplete===1||p.itemScores?.nonDominant_incomplete===1).map(p=><button key={p.id} className="block text-xs text-muted-foreground underline" onClick={()=>onOpenAssessment(p.id)}>{formatDate(p.date)} · No completa: {p.itemScores?.dominant_incomplete===1?"dominante ":""}{p.itemScores?.nonDominant_incomplete===1?"no dominante":""}</button>)}
+    <p className="text-xs text-muted-foreground">Cambios descriptivos, no equivalen a cambio clínicamente significativo.</p>
+  </section>;
 }
