@@ -369,7 +369,7 @@ export function JamarReferenceSummary({ itemScores, onChange }: { itemScores: Re
   const rows = row ? [row] : [1, 2].flatMap(sex => [18, 45, 61].map(age => jamarNormRow({refAge: age, refSex: sex}))).filter((r): r is NonNullable<ReturnType<typeof jamarNormRow>> => r !== null);
   const low = ref !== null && ref.value < ref.row.values[0];
   const high = ref !== null && ref.value > ref.row.values[6];
-  const classification = low ? "Fuerza inferior al intervalo de referencia" : high ? "Fuerza superior al intervalo de referencia" : "Fuerza dentro del intervalo de referencia";
+  const classification = low ? "Fuerza inferior al intervalo de referencia" : high ? "Fuerza de prensión por encima del intervalo de referencia" : "Fuerza dentro del intervalo de referencia";
   const dominantKnown = scores.refHand === 1 || scores.refHand === 2;
   const demographicsKnown = row !== null && dominantKnown;
   const fmt = (v: number | null) => v === null ? "—" : clinicalNumber(v) + " kg";
@@ -390,23 +390,16 @@ export function JamarReferenceSummary({ itemScores, onChange }: { itemScores: Re
       <div className="rounded-lg border p-3 space-y-2">
         <p className="text-xs font-medium text-muted-foreground">Comparación con población española · mano dominante</p>
         {ref ? <>
-          <p className={"text-base font-semibold " + (low || high ? "text-amber-700 dark:text-amber-300" : "text-foreground")}>{older ? classification.replace("intervalo de referencia", "intervalo orientativo de 61–65 años") : classification}</p>
+          <p className={"text-base font-semibold " + (low ? "text-amber-700 dark:text-amber-300" : high ? "text-blue-700 dark:text-blue-300" : "text-foreground")}>{older ? classification.replace("intervalo de referencia", "intervalo orientativo de 61–65 años") : classification}</p>
           {older && <p className="text-xs font-medium text-amber-700 dark:text-amber-300">Edad real: {scores.refAge} años. Comparación orientativa con el grupo de 61–65 años; no validada para esta edad.</p>}
-          <div className="space-y-2 py-2">
-            <div className="relative h-4 rounded-full bg-muted" role="img" aria-label={`Resultado ${clinicalNumber(ref.value)} kg; intervalo ${clinicalNumber(ref.row.values[0])} a ${clinicalNumber(ref.row.values[6])} kg`}>
-              <div className="absolute h-full rounded bg-emerald-200 dark:bg-emerald-800" style={{left: `${100 * ref.row.values[0] / Math.max(ref.value, ref.row.values[6] * 1.15)}%`, width: `${100 * (ref.row.values[6] - ref.row.values[0]) / Math.max(ref.value, ref.row.values[6] * 1.15)}%`}} />
-              <div className="absolute top-0 h-full w-0.5 bg-foreground/50" style={{left: `${100 * ref.median / Math.max(ref.value, ref.row.values[6] * 1.15)}%`}} />
-              <div className="absolute -top-1 h-6 w-1 rounded bg-primary" style={{left: `${100 * ref.value / Math.max(ref.value, ref.row.values[6] * 1.15)}%`, transform: "translateX(-50%)"}} />
-            </div>
-            <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground"><span>P5: {fmt(ref.row.values[0])}</span><span>P50: {fmt(ref.median)}</span><span>P95: {fmt(ref.row.values[6])}</span></div>
-            <p className="text-xs">Marcador: {fmt(ref.value)} · {older ? "Referencia orientativa 61–65 años" : `Percentil: ${ref.interval}`}</p>
-          </div>
+          <JamarReferenceBar value={ref.value} p5={ref.row.values[0]} p50={ref.median} p95={ref.row.values[6]} />
+          <p className="text-xs text-muted-foreground">{older ? "Referencia orientativa 61–65 años" : `Percentil: ${ref.interval}`}</p>
           <div className="grid grid-cols-2 gap-2 text-sm">
             <div><p className="text-xs text-muted-foreground">Resultado</p><p className="font-semibold">{fmt(ref.value)}</p></div>
             <div><p className="text-xs text-muted-foreground">Intervalo habitual (P5–P95)</p><p className="font-semibold">{clinicalNumber(ref.row.values[0])}–{clinicalNumber(ref.row.values[6])} kg</p></div>
           </div>
           <p className="text-xs text-muted-foreground">Valor central: {fmt(ref.median)} · {scores.refSex === 1 ? "Hombre" : "Mujer"}, {scores.refAge} años · {ref.side === "msd" ? "derecha" : "izquierda"} dominante</p>
-          {high && <p className="text-xs text-amber-700 dark:text-amber-300">Comprueba que la medición está en kg y no en libras (lb).</p>}
+          {high && <p className="text-xs text-muted-foreground">Resultado por encima del P95 del grupo comparado. No implica una alteración clínica ni un error de medición.</p>}
           {scores.refProtocol !== 1 && <p className="text-xs text-amber-700 dark:text-amber-300">Orientativo: falta confirmar el protocolo.</p>}
         </> : <>
           <p className="text-sm text-muted-foreground">{!row ? "Introduce edad (desde 18 años) y sexo para consultar la referencia." : !dominantKnown ? "Selecciona la mano dominante." : "Completa sus tres intentos para interpretar el resultado."}</p>
@@ -447,5 +440,35 @@ export function JamarReferenceSummary({ itemScores, onChange }: { itemScores: Re
         </div>
       </details>
     </section>
+  );
+}
+
+function JamarReferenceBar({ value, p5, p50, p95 }: { value: number; p5: number; p50: number; p95: number }) {
+  const max = Math.max(10, Math.ceil(Math.max(value, p95) * 1.15 / 5) * 5);
+  const pos = (v: number) => 100 * v / max;
+  const marker = pos(value);
+  return (
+    <div className="space-y-2 py-3">
+      <div className="relative pt-8 pb-7" role="img" aria-label={`Resultado ${clinicalNumber(value)} kg; P5 ${clinicalNumber(p5)}, P50 ${clinicalNumber(p50)}, P95 ${clinicalNumber(p95)} kg`}>
+        <div className="absolute top-0 rounded bg-slate-800 px-2 py-1 text-xs font-semibold text-white whitespace-nowrap" style={{left: `${marker}%`, transform: marker < 12 ? "translateX(0)" : marker > 88 ? "translateX(-100%)" : "translateX(-50%)"}}>{clinicalNumber(value)} kg</div>
+        <div className="relative flex h-5 overflow-hidden rounded-md">
+          <div className="bg-rose-200 dark:bg-rose-900" style={{width: `${pos(p5)}%`}} />
+          <div className="bg-emerald-200 dark:bg-emerald-800" style={{width: `${pos(p95-p5)}%`}} />
+          <div className="bg-blue-200 dark:bg-blue-800" style={{width: `${100-pos(p95)}%`}} />
+          <div className="absolute h-full border-l border-dashed border-foreground/60" style={{left: `${pos(p50)}%`}} />
+        </div>
+        <div className="absolute top-7 h-7 w-0.5 bg-slate-800 dark:bg-white" style={{left: `${marker}%`}} />
+        <div className="absolute bottom-0 left-0 text-[10px] text-muted-foreground">0 kg</div>
+        <div className="absolute bottom-0 right-0 text-[10px] text-muted-foreground">{max} kg</div>
+      </div>
+      <div className="grid grid-cols-3 gap-1 text-center text-xs">
+        {[[ "P5", p5 ], [ "P50", p50 ], [ "P95", p95 ]].map(([label, n]) => <div key={label}><p className="text-muted-foreground">{label}</p><p className="font-medium">{clinicalNumber(Number(n))} kg</p></div>)}
+      </div>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+        <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-rose-200 dark:bg-rose-900" />Por debajo</span>
+        <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-emerald-200 dark:bg-emerald-800" />Dentro del intervalo</span>
+        <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-blue-200 dark:bg-blue-800" />Por encima</span>
+      </div>
+    </div>
   );
 }
