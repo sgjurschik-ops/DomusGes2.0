@@ -456,7 +456,7 @@ export function PatientDetailView() {
                 : <button type="button" onClick={() => navigate("edit-patient")} className="italic hover:text-primary hover:underline">sin indicar</button>}
             </p>
             <p className="flex flex-wrap gap-x-1.5 text-[13px] text-muted-foreground">
-              <span className="whitespace-nowrap">
+              <span className="min-w-0 break-words">
                 Equipo: {patient.therapistNames.length > 0 ? <span className="text-foreground">{patient.therapistNames.join(", ")}</span> : "sin asignar"}
               </span>
               {isDayCenter && (
@@ -475,14 +475,14 @@ export function PatientDetailView() {
                 ))}
               </p>
             )}
+            <div className="flex flex-wrap items-center gap-2 pt-1">
             <PatientAlertsInline
               key={patient.id}
               patientId={patient.id}
               alerts={patient.alerts ?? []}
               canEdit={!!me && !isAdmin && patient.therapistIds.includes(me.id)}
             />
-          </div>
-          <div className="flex shrink-0 items-center gap-1.5 self-start">
+          <div className="flex flex-wrap items-center gap-1.5">
             <Popover>
               <PopoverTrigger asChild>
                 <Button variant="outline" size="sm" className="h-8 px-3 text-xs"><Phone className="mr-1 h-3.5 w-3.5" />Contacto</Button>
@@ -517,10 +517,13 @@ export function PatientDetailView() {
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
+            </div>
+          </div>
+
         </div>
 
         {!isAdmin && (
-          <div className="rounded-xl bg-[#fbf8ef] px-5 py-3.5 lg:shrink-0">
+          <div className="min-w-0 rounded-xl bg-[#fbf8ef] px-4 py-3.5 lg:w-[35%] lg:shrink-0">
             <QuickNotes patientId={patient.id} />
           </div>
         )}
