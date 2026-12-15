@@ -190,15 +190,13 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
       specialty: body.specialty,
       status: body.status,
       resource: body.resource !== undefined ? (body.resource || null) : undefined,
-      // La clasificación EM sigue al recurso: si el recurso cambia a algo
-      // que no es "Asociación EM", se limpia; si es EM, se guarda la elegida.
+      // No borrar la clasificación al guardar otros campos de la ficha.
+      // Solo se limpia cuando se cambia explícitamente a otro recurso.
       emCategory:
-        body.resource !== undefined
-          ? body.resource === "Asociación EM"
-            ? (body.emCategory ?? null)
-            : null
-          : body.emCategory !== undefined
-            ? (body.emCategory || null)
+        body.resource !== undefined && body.resource !== "Asociación EM"
+          ? null
+          : body.emCategory === "Centro de día" || body.emCategory === "Asociación"
+            ? body.emCategory
             : undefined,
       phone: body.phone !== undefined ? (body.phone || null) : undefined,
       address: body.address !== undefined ? (body.address || null) : undefined,
